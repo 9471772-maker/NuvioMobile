@@ -1,5 +1,7 @@
 package com.nuvio.app.features.addons
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -13,13 +15,17 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,9 +51,12 @@ internal fun AddonDirectorySection(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var page by rememberSaveable(appliedSearch, category) { mutableStateOf(0) }
+    val pageAnchor = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
 
-    LaunchedEffect(appliedSearch, reloadToken) {
+    LaunchedEffect(appliedSearch, reloadToken, category == "Websites") {
         loading = true
         error = null
         entries = emptyList()
@@ -56,8 +65,10 @@ internal fun AddonDirectorySection(
         try {
             recommendations = AddonDirectoryRepository.recommended().filter {
                 it.name.contains(appliedSearch, ignoreCase = true) ||
-                    it.description.contains(appliedSearch, ignoreCase = true)
+                    it.description.contains(appliedSearch, ignoreCase = true) ||
+                    it.websiteUrl?.contains(appliedSearch, ignoreCase = true) == true
             }
+            if (category == "Websites") return@LaunchedEffect
             val combined = linkedMapOf<String, AddonDirectoryEntry>()
             var requestedPage = 1
             var hasMore = true
@@ -73,7 +84,6 @@ internal fun AddonDirectorySection(
                     combined[entry.manifestUrl] = entry
                 }
 
-                entries = combined.values.toList()
                 hasMore = result.hasNextPage
                 requestedPage++
 
@@ -83,6 +93,9 @@ internal fun AddonDirectorySection(
                     )
                 }
             }
+            entries = combined.values.toList()
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             error = exception.message ?: "Unable to load the addon directory."
         } finally {
@@ -102,13 +115,21 @@ internal fun AddonDirectorySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        val categories = (recommendations + entries).flatMap { it.categories }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
-        val primaryCategories = listOf(null, "Films", "Series", "Adult (18+)", "Live TV", "Anime", "Subtitles")
+        val categories = remember(recommendations, entries) {
+            (recommendations + entries).flatMap { it.categories }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
+        }
+        val primaryCategories = listOf(null, "Websites", "Films", "Series", "Adult (18+)", "Live TV", "Anime", "Subtitles")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             primaryCategories.forEach { option ->
                 FilterChip(
                     selected = category == option,
-                    onClick = { category = option },
+                    onClick = {
+                        if (option == "Websites" && category != option) {
+                            searchText = ""
+                            appliedSearch = ""
+                        }
+                        category = option
+                    },
                     label = { Text(option ?: "All") },
                 )
             }
@@ -162,7 +183,7 @@ internal fun AddonDirectorySection(
             },
         )
 
-        Text(
+        if (category != "Websites") Text(
             text = "Available catalogue addons: $totalAddons",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
@@ -202,13 +223,35 @@ internal fun AddonDirectorySection(
             )
         }
 
-        matches.forEach { entry ->
+        val perPage = 20
+        val lastPage = (matches.lastIndex.coerceAtLeast(0)) / perPage
+        val currentPage = page.coerceIn(0, lastPage)
+        Spacer(Modifier.bringIntoViewRequester(pageAnchor).height(1.dp))
+        matches.drop(currentPage * perPage).take(perPage).forEach { entry ->
             AddonDirectoryEntryCard(
                 entry = entry,
-                recommended = recommendations.any { it.manifestUrl == entry.manifestUrl },
+                recommended = entry in recommendations,
                 installed = entry.manifestUrl in installedUrls,
                 onInstall = { onInstall(entry) },
             )
+        }
+
+        if (lastPage > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(enabled = currentPage > 0, onClick = {
+                    page = currentPage - 1
+                    scope.launch { pageAnchor.bringIntoView() }
+                }) { Text("Previous") }
+                Text("Page ${currentPage + 1} of ${lastPage + 1}")
+                TextButton(enabled = currentPage < lastPage, onClick = {
+                    page = currentPage + 1
+                    scope.launch { pageAnchor.bringIntoView() }
+                }) { Text("Next") }
+            }
         }
 
         Row(
@@ -322,7 +365,7 @@ private fun AddonDirectoryEntryCard(
 
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = entry.setupUrl ?: entry.manifestUrl,
+            text = entry.websiteUrl ?: entry.setupUrl ?: entry.manifestUrl,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,

@@ -25,6 +25,7 @@ internal data class AddonDirectoryEntry(
     val isAlternativeInstance: Boolean,
     val setupUrl: String? = null,
     val openWebsite: Boolean = false,
+    val websiteUrl: String? = null,
 )
 
 internal data class AddonDirectoryPage(
@@ -110,6 +111,7 @@ internal object AddonDirectoryRepository {
             manifestUrl = manifestUrl,
             setupUrl = setupUrl,
             openWebsite = boolean("openWebsite"),
+            websiteUrl = string("websiteUrl").takeIf { it.startsWith("https://") },
             name = manifest?.string("name")
                 ?.takeIf(String::isNotBlank)
                 ?: string("slug").ifBlank { manifestUrl.substringAfterLast('/').ifBlank { "Addon" } },

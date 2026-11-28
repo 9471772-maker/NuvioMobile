@@ -224,9 +224,11 @@
     "categories": [
       "Adult (18+)",
       "Films",
-      "Catalogs"
+      "Catalogs",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://krx18.com/tag/philippines-movie-18/"
   },
   {
     "manifestUrl": "https://pinayjuicy.com/categories/pinoy-movies-18/page/5/manifest.json",
@@ -237,9 +239,11 @@
     "categories": [
       "Adult (18+)",
       "Films",
-      "Catalogs"
+      "Catalogs",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://pinayjuicy.com/categories/pinoy-movies-18/page/5/"
   },
   {
     "manifestUrl": "https://www.erome.com/explore/manifest.json",
@@ -250,9 +254,11 @@
     "categories": [
       "Adult (18+)",
       "Videos",
-      "Catalogs"
+      "Catalogs",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://www.erome.com/explore"
   },
   {
     "manifestUrl": "https://koreanpornmovie.com/manifest.json",
@@ -263,9 +269,11 @@
     "categories": [
       "Adult (18+)",
       "Films",
-      "Catalogs"
+      "Catalogs",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://koreanpornmovie.com/"
   },
   {
     "manifestUrl": "https://www.eporner.com/manifest.json",
@@ -276,9 +284,11 @@
     "categories": [
       "Adult (18+)",
       "Videos",
-      "Catalogs"
+      "Catalogs",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://www.eporner.com/"
   },
   {
     "manifestUrl": "https://moviebox01.com/manifest.json",
@@ -288,9 +298,11 @@
     },
     "categories": [
       "Films",
-      "Catalogs"
+      "Catalogs",
+      "Websites"
     ],
-    "nsfw": false
+    "nsfw": false,
+    "websiteUrl": "https://moviebox01.com/"
   },
   {
     "setupUrl": "https://eroticmv.com/category/country/philippines/",
@@ -301,9 +313,11 @@
     },
     "categories": [
       "Adult (18+)",
-      "Website links"
+      "Website links",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://eroticmv.com/category/country/philippines/"
   },
   {
     "setupUrl": "https://xhamster.com/search/new#fa-s9Lew53L29Lew4KKnd3Wxw",
@@ -314,9 +328,11 @@
     },
     "categories": [
       "Adult (18+)",
-      "Website links"
+      "Website links",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://xhamster.com/search/new#fa-s9Lew53L29Lew4KKnd3Wxw"
   },
   {
     "setupUrl": "https://www.jennymovies.com/thai/",
@@ -327,8 +343,10 @@
     },
     "categories": [
       "Adult (18+)",
-      "Website links"
+      "Website links",
+      "Websites"
     ],
-    "nsfw": true
+    "nsfw": true,
+    "websiteUrl": "https://www.jennymovies.com/thai/"
   }
 ]

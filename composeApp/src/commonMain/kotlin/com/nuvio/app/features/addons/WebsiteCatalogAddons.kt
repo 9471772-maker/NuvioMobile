@@ -4,7 +4,12 @@ import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -48,7 +53,7 @@ internal object WebsiteCatalogAddons {
         Source("koreanpornmovie", "Korean Films (18+)", "https://koreanpornmovie.com/",
             Regex("/[a-zA-Z0-9_-]+"), "a[href]:has(img), h2 a[href], h3 a[href]"),
         Source("eporner", "Eporner Videos (18+)", "https://www.eporner.com/",
-            Regex("/hd-porn/[a-zA-Z0-9]+/[a-zA-Z0-9_-]+"), "a[href]"),
+            Regex("/(?:hd-porn/[a-zA-Z0-9]+(?:/[a-zA-Z0-9_%.-]+)?|video-[a-zA-Z0-9]+(?:/[a-zA-Z0-9_%.-]+)?)"), "a[href]"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
     )
@@ -64,7 +69,11 @@ internal object WebsiteCatalogAddons {
         return when (val resource = url.removePrefix(source.base)) {
             "manifest.json" -> manifest(source)
             "catalog/movie/${source.catalogId}.json" ->
-                catalog(source, fetchAddonHttpText(source.url, forceRefresh))
+                if (source.key == "eporner") {
+                    epornerCatalog(source, forceRefresh) ?: catalog(source, fetchAddonHttpText(source.url, forceRefresh))
+                } else {
+                    catalog(source, fetchAddonHttpText(source.url, forceRefresh))
+                }
             else -> {
                 val (kind, encodedId) = itemResource.matchEntire(resource)?.destructured ?: return null
                 val id = encodedId.decodeURLPart()
@@ -95,6 +104,46 @@ internal object WebsiteCatalogAddons {
             }
         }
     }
+
+    private suspend fun epornerCatalog(source: Source, forceRefresh: Boolean): String? {
+        val videos = try {
+            val payload = fetchAddonHttpText(
+                "${source.origin}/api/v2/video/search/?query=all&per_page=50&page=1&order=latest&format=json",
+                forceRefresh,
+            )
+            val response = Json.parseToJsonElement(payload) as? JsonObject
+            response?.get("videos") as? JsonArray ?: return null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return null
+        }
+        val seen = mutableSetOf<String>()
+        val items = buildJsonArray {
+            for (element in videos) {
+                val video = element as? JsonObject ?: continue
+                val url = video.text("url")?.let { runCatching { Url(it) }.getOrNull() } ?: continue
+                val title = video.text("title")?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+                val path = url.encodedPath.trimEnd('/')
+                if (!url.host.removePrefix("www.").equals(source.host.removePrefix("www."), ignoreCase = true) ||
+                    !source.itemPath.matches(path)) continue
+                val id = video.text("id") ?: path
+                if (!seen.add(id)) continue
+                val thumbnail = (video["default_thumb"] as? JsonObject)?.text("src")
+                addJsonObject {
+                    put("id", source.itemId(path))
+                    put("type", "movie")
+                    put("name", title)
+                    thumbnail?.takeIf { it.startsWith("https://") }?.let { put("poster", it) }
+                }
+            }
+        }
+        if (items.size < 2) return null
+        return buildJsonObject { put("metas", items) }.toString()
+    }
+
+    private fun JsonObject.text(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull
 
     private fun manifest(source: Source): String = buildJsonObject {
         put("id", source.addonId)
