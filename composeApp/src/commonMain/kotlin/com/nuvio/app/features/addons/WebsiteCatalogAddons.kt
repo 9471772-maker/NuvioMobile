@@ -7,6 +7,7 @@ import io.ktor.http.decodeURLPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -92,16 +93,78 @@ internal object WebsiteCatalogAddons {
                         })
                     }.toString()
                 } else {
-                    buildJsonObject {
-                        put("streams", buildJsonArray {
-                            addJsonObject {
-                                put("name", "Open on website")
-                                put("externalUrl", itemUrl)
-                            }
-                        })
-                    }.toString()
+                    websiteStreams(itemUrl, forceRefresh)
                 }
             }
+        }
+    }
+
+    private suspend fun websiteStreams(itemUrl: String, forceRefresh: Boolean): String {
+        val media = try {
+            directWebsiteMedia(fetchAddonHttpText(itemUrl, forceRefresh), itemUrl)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return buildJsonObject {
+            put("streams", buildJsonArray {
+                for (url in media) {
+                    addJsonObject {
+                        put("name", "Play in Nuvio")
+                        put("url", url)
+                    }
+                }
+                addJsonObject {
+                    put("name", "Open on website")
+                    put("externalUrl", itemUrl)
+                }
+            })
+        }.toString()
+    }
+
+    internal fun directWebsiteMedia(html: String, itemUrl: String): List<String> {
+        val document = Ksoup.parse(html, itemUrl)
+        val directUrls = buildList {
+            for (element in document.select("video[src], video source[src]")) {
+                add(element.absUrl("src") to element.attr("type"))
+            }
+            for (element in document.select("meta[property=og:video], meta[property=og:video:url], meta[property=og:video:secure_url]")) {
+                add(element.absUrl("content") to "")
+            }
+            for (script in document.select("script[type=application/ld+json]")) {
+                val data = runCatching { Json.parseToJsonElement(script.data()) }.getOrNull()
+                if (data != null) addVideoMetadata(data)
+            }
+        }
+
+        return directUrls.mapNotNull { (candidate, declaredType) ->
+            if (!candidate.startsWith("https://", ignoreCase = true)) return@mapNotNull null
+            val url = runCatching { Url(candidate) }.getOrNull() ?: return@mapNotNull null
+            val format = url.encodedPath.substringAfterLast('.').lowercase()
+            val mime = declaredType.substringBefore(';').trim().lowercase()
+            candidate.takeIf {
+                format in setOf("mp4", "m4v", "webm", "m3u8", "mpd") ||
+                    mime in setOf("video/mp4", "video/webm", "application/vnd.apple.mpegurl",
+                        "application/x-mpegurl", "application/dash+xml")
+            }
+        }.distinct()
+    }
+
+    private fun MutableList<Pair<String, String>>.addVideoMetadata(data: JsonElement) {
+        when (data) {
+            is JsonArray -> data.forEach { addVideoMetadata(it) }
+            is JsonObject -> {
+                val type = data["@type"]
+                if ((type as? JsonPrimitive)?.contentOrNull == "VideoObject" ||
+                    (type as? JsonArray)?.any { (it as? JsonPrimitive)?.contentOrNull == "VideoObject" } == true
+                ) {
+                    data.text("contentUrl")?.let { add(it to data.text("encodingFormat").orEmpty()) }
+                }
+                data["@graph"]?.let { addVideoMetadata(it) }
+                data["video"]?.let { addVideoMetadata(it) }
+            }
+            else -> Unit
         }
     }
 
