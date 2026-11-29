@@ -93,26 +93,42 @@ internal object WebsiteCatalogAddons {
                         })
                     }.toString()
                 } else {
-                    websiteStreams(itemUrl, forceRefresh)
+                    websiteStreams(itemUrl)
                 }
             }
         }
     }
 
-    private suspend fun websiteStreams(itemUrl: String, forceRefresh: Boolean): String {
-        val media = try {
-            directWebsiteMedia(fetchAddonHttpText(itemUrl, forceRefresh), itemUrl)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            emptyList()
+    private suspend fun websiteStreams(itemUrl: String): String {
+        val media = linkedMapOf<String, String>()
+        val html = fetchPlayerPage(itemUrl)
+        if (html != null) {
+            directWebsiteMedia(html, itemUrl).forEach { media[it] = itemUrl }
+            if (media.isEmpty()) {
+                val frameUrls = Ksoup.parse(html, itemUrl).select("iframe[src], iframe[data-src]")
+                    .map { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
+                    .filter { frame ->
+                        val url = runCatching { Url(frame) }.getOrNull()
+                        frame.startsWith("https://") && url?.host == Url(itemUrl).host && frame != itemUrl
+                    }.distinct().take(3)
+                for (frame in frameUrls) {
+                    val page = fetchPlayerPage(frame, itemUrl) ?: continue
+                    directWebsiteMedia(page, frame).forEach { media[it] = frame }
+                    if (media.isNotEmpty()) break
+                }
+            }
         }
         return buildJsonObject {
             put("streams", buildJsonArray {
-                for (url in media) {
+                for ((url, page) in media) {
                     addJsonObject {
                         put("name", "Play in Nuvio")
                         put("url", url)
+                        put("behaviorHints", buildJsonObject {
+                            put("proxyHeaders", buildJsonObject {
+                                put("request", buildJsonObject { put("Referer", page) })
+                            })
+                        })
                     }
                 }
                 addJsonObject {
@@ -123,11 +139,30 @@ internal object WebsiteCatalogAddons {
         }.toString()
     }
 
+    private suspend fun fetchPlayerPage(url: String, referer: String? = null): String? = try {
+        httpGetTextWithHeaders(url, buildMap {
+            put("Cache-Control", "no-cache")
+            if (referer != null) put("Referer", referer)
+        })
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
+
     internal fun directWebsiteMedia(html: String, itemUrl: String): List<String> {
         val document = Ksoup.parse(html, itemUrl)
         val directUrls = buildList {
-            for (element in document.select("video[src], video source[src]")) {
-                add(element.absUrl("src") to element.attr("type"))
+            for (element in document.select("video, video source")) {
+                for (attribute in listOf("src", "data-src", "data-hls")) {
+                    if (element.hasAttr(attribute)) add(element.absUrl(attribute) to element.attr("type"))
+                }
+            }
+            for (link in document.select("a[href][download], a[href*='/dload/']")) {
+                val href = link.absUrl("href")
+                val isEpornerDownload = Url(itemUrl).host == "www.eporner.com" &&
+                    href.startsWith("https://www.eporner.com/dload/")
+                add(href to if (isEpornerDownload) "video/mp4" else "")
             }
             for (element in document.select("meta[property=og:video], meta[property=og:video:url], meta[property=og:video:secure_url]")) {
                 add(element.absUrl("content") to "")
@@ -141,6 +176,7 @@ internal object WebsiteCatalogAddons {
         return directUrls.mapNotNull { (candidate, declaredType) ->
             if (!candidate.startsWith("https://", ignoreCase = true)) return@mapNotNull null
             val url = runCatching { Url(candidate) }.getOrNull() ?: return@mapNotNull null
+            if (url.host == "gvideo.eporner.com") return@mapNotNull null
             val format = url.encodedPath.substringAfterLast('.').lowercase()
             val mime = declaredType.substringBefore(';').trim().lowercase()
             candidate.takeIf {
