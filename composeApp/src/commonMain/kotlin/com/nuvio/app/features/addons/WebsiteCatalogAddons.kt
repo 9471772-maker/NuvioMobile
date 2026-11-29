@@ -3,6 +3,7 @@ package com.nuvio.app.features.addons
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import io.ktor.http.Url
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.decodeURLPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
@@ -55,6 +56,12 @@ internal object WebsiteCatalogAddons {
             Regex("/[a-zA-Z0-9_-]+"), "a[href]:has(img), h2 a[href], h3 a[href]"),
         Source("eporner", "Eporner Videos (18+)", "https://www.eporner.com/",
             Regex("/(?:hd-porn/[a-zA-Z0-9]+(?:/[a-zA-Z0-9_%.-]+)?|video-[a-zA-Z0-9]+(?:/[a-zA-Z0-9_%.-]+)?)"), "a[href]"),
+        Source("eroticmv", "EroticMV · Philippines", "https://eroticmv.com/category/country/philippines/",
+            Regex("/(?:movies?/|videos?/)?[a-zA-Z0-9_-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
+        Source("jennymovies", "JennyMovies · Thai", "https://www.jennymovies.com/thai/",
+            Regex("/(?:thai/|movies?/|videos?/)?[a-zA-Z0-9_-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
+        Source("xhamster", "Xhamster · Search", "https://xhamster.com/search/new",
+            Regex("/videos/[a-zA-Z0-9_-]+"), "a[href*='/videos/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
     )
@@ -67,7 +74,20 @@ internal object WebsiteCatalogAddons {
 
     suspend fun response(url: String, forceRefresh: Boolean): String? {
         val source = sources.firstOrNull { url.startsWith(it.base) } ?: return null
-        return when (val resource = url.removePrefix(source.base)) {
+        val resource = url.removePrefix(source.base)
+        val searchPrefix = "catalog/movie/${source.catalogId}/search="
+        if (resource.startsWith(searchPrefix) && resource.endsWith(".json")) {
+            val query = resource.removePrefix(searchPrefix).removeSuffix(".json").decodeURLPart().trim()
+            if (query.isEmpty()) return """{"metas":[]}"""
+            if (source.key == "eporner") epornerCatalog(source, forceRefresh, query)?.let { return it }
+            val searchPage = when (source.key) {
+                "xhamster" -> "${source.origin}/search/${query.encodeURLParameter()}"
+                "eroticmv", "jennymovies" -> "${source.origin}/?s=${query.encodeURLParameter()}"
+                else -> source.url
+            }
+            return catalog(source, fetchAddonHttpText(searchPage, forceRefresh), query, searchPage)
+        }
+        return when (resource) {
             "manifest.json" -> manifest(source)
             "catalog/movie/${source.catalogId}.json" ->
                 if (source.key == "eporner") {
@@ -181,6 +201,9 @@ internal object WebsiteCatalogAddons {
                     href.startsWith("https://www.eporner.com/dload/")
                 add(href to if (isEpornerDownload) "video/mp4" else "")
             }
+            for (element in document.select("link[rel=preload][as=video][href], a[href$=.m3u8], a[href$=.mp4]")) {
+                add(element.absUrl("href") to element.attr("type"))
+            }
             for (element in document.select("meta[property=og:video], meta[property=og:video:url], meta[property=og:video:secure_url]")) {
                 add(element.absUrl("content") to "")
             }
@@ -220,10 +243,10 @@ internal object WebsiteCatalogAddons {
         }
     }
 
-    private suspend fun epornerCatalog(source: Source, forceRefresh: Boolean): String? {
+    private suspend fun epornerCatalog(source: Source, forceRefresh: Boolean, query: String? = null): String? {
         val videos = try {
             val payload = fetchAddonHttpText(
-                "${source.origin}/api/v2/video/search/?query=all&per_page=50&page=1&order=latest&format=json",
+                "${source.origin}/api/v2/video/search/?query=${query?.encodeURLParameter() ?: "all"}&per_page=50&page=1&order=latest&format=json",
                 forceRefresh,
             )
             val response = Json.parseToJsonElement(payload) as? JsonObject
@@ -253,7 +276,7 @@ internal object WebsiteCatalogAddons {
                 }
             }
         }
-        if (items.size < 2) return null
+        if (query == null && items.size < 2) return null
         return buildJsonObject { put("metas", items) }.toString()
     }
 
@@ -263,8 +286,8 @@ internal object WebsiteCatalogAddons {
     private fun manifest(source: Source): String = buildJsonObject {
         put("id", source.addonId)
         put("name", source.name)
-        put("description", "Browse the catalog and open titles on the website.")
-        put("version", "1.0.0")
+        put("description", "Browse or search videos and play available streams in Nuvio.")
+        put("version", "1.1.0")
         put("types", buildJsonArray { add(JsonPrimitive("movie")) })
         put("idPrefixes", buildJsonArray { add(JsonPrimitive(source.prefix)) })
         put("resources", buildJsonArray {
@@ -275,13 +298,14 @@ internal object WebsiteCatalogAddons {
                 put("type", "movie")
                 put("id", source.catalogId)
                 put("name", source.name)
+                put("extra", buildJsonArray { addJsonObject { put("name", "search") } })
             }
         })
         put("behaviorHints", buildJsonObject { put("adult", source.adult) })
     }.toString()
 
-    private fun catalog(source: Source, html: String): String {
-        val document = Ksoup.parse(html, source.url)
+    private fun catalog(source: Source, html: String, query: String? = null, page: String = source.url): String {
+        val document = Ksoup.parse(html, page)
         val posters = document.select("a[href]").mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val image = anchor.selectFirst("img") ?: return@mapNotNull null
@@ -296,11 +320,12 @@ internal object WebsiteCatalogAddons {
                 .firstOrNull { it.isNotBlank() && !counterOnly.matches(it) } ?: return@mapNotNull null
             path to title
         }.distinctBy { it.first }
-        check(items.isNotEmpty()) { "The website did not return a recognizable catalog." }
+        check(query != null || items.isNotEmpty()) { "The website did not return a recognizable catalog." }
 
         return buildJsonObject {
             put("metas", buildJsonArray {
                 for ((path, title) in items) {
+                    if (query != null && page == source.url && !title.contains(query, ignoreCase = true)) continue
                     addJsonObject {
                         put("id", source.itemId(path))
                         put("type", "movie")

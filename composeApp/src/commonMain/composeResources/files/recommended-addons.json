@@ -219,7 +219,7 @@
     "manifestUrl": "https://krx18.com/tag/philippines-movie-18/manifest.json",
     "manifest": {
       "name": "Philippines Films (18+)",
-      "description": "Browse the website’s Philippines film catalog and open individual films on the website."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
@@ -234,7 +234,7 @@
     "manifestUrl": "https://pinayjuicy.com/categories/pinoy-movies-18/page/5/manifest.json",
     "manifest": {
       "name": "PinayJuicy · Pinoy Movies (18+)",
-      "description": "Browse titles from this website and open them in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
@@ -249,7 +249,7 @@
     "manifestUrl": "https://www.erome.com/explore/manifest.json",
     "manifest": {
       "name": "EroMe Explore (18+)",
-      "description": "Browse titles from this website and open them in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
@@ -264,7 +264,7 @@
     "manifestUrl": "https://koreanpornmovie.com/manifest.json",
     "manifest": {
       "name": "Korean Films (18+)",
-      "description": "Browse titles from this website and open them in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
@@ -279,7 +279,7 @@
     "manifestUrl": "https://www.eporner.com/manifest.json",
     "manifest": {
       "name": "Eporner Videos (18+)",
-      "description": "Browse titles from this website and open them in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
@@ -294,7 +294,7 @@
     "manifestUrl": "https://moviebox01.com/manifest.json",
     "manifest": {
       "name": "MovieBox Films",
-      "description": "Browse titles from this website and open them in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Films",
@@ -305,48 +305,48 @@
     "websiteUrl": "https://moviebox01.com/"
   },
   {
-    "setupUrl": "https://eroticmv.com/category/country/philippines/",
-    "openWebsite": true,
     "manifest": {
       "name": "EroticMV · Philippines",
-      "description": "Open the Philippines category in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
-      "Website links",
+      "Videos",
+      "Catalogs",
       "Websites"
     ],
     "nsfw": true,
-    "websiteUrl": "https://eroticmv.com/category/country/philippines/"
+    "websiteUrl": "https://eroticmv.com/category/country/philippines/",
+    "manifestUrl": "https://eroticmv.com/category/country/philippines/manifest.json"
   },
   {
-    "setupUrl": "https://xhamster.com/search/new#fa-s9Lew53L29Lew4KKnd3Wxw",
-    "openWebsite": true,
     "manifest": {
       "name": "Xhamster · Search",
-      "description": "Open the original search link and its filters in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
-      "Website links",
+      "Videos",
+      "Catalogs",
       "Websites"
     ],
     "nsfw": true,
-    "websiteUrl": "https://xhamster.com/search/new#fa-s9Lew53L29Lew4KKnd3Wxw"
+    "websiteUrl": "https://xhamster.com/search/new#fa-s9Lew53L29Lew4KKnd3Wxw",
+    "manifestUrl": "https://xhamster.com/search/new/manifest.json"
   },
   {
-    "setupUrl": "https://www.jennymovies.com/thai/",
-    "openWebsite": true,
     "manifest": {
       "name": "JennyMovies · Thai",
-      "description": "Open the Thai category in your browser."
+      "description": "Browse or search videos and play available streams in Nuvio."
     },
     "categories": [
       "Adult (18+)",
-      "Website links",
+      "Videos",
+      "Catalogs",
       "Websites"
     ],
     "nsfw": true,
-    "websiteUrl": "https://www.jennymovies.com/thai/"
+    "websiteUrl": "https://www.jennymovies.com/thai/",
+    "manifestUrl": "https://www.jennymovies.com/thai/manifest.json"
   }
 ]
