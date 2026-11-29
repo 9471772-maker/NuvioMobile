@@ -123,6 +123,15 @@ internal object WebsiteCatalogAddons {
         }
     }
 
+    internal const val sitePlayerName = "Play website video inside Nuvio"
+
+    internal fun supportsSitePlayer(url: String): Boolean =
+        sources.any { it.key in setOf("moviebox", "krx18", "pinayjuicy", "jennymovies") &&
+            url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
+
+    internal fun websiteNeedsReferer(page: String, media: String): Boolean =
+        !(Url(page).host == "bad.news" && Url(media).host == "video.twimg.com")
+
     private suspend fun websiteStreams(itemUrl: String): String {
         val media = linkedMapOf<String, String>()
         val html = fetchPlayerPage(itemUrl)
@@ -151,12 +160,16 @@ internal object WebsiteCatalogAddons {
                     addJsonObject {
                         put("name", "Play in Nuvio")
                         put("url", url)
-                        put("behaviorHints", buildJsonObject {
+                        if (websiteNeedsReferer(page, url)) put("behaviorHints", buildJsonObject {
                             put("proxyHeaders", buildJsonObject {
                                 put("request", buildJsonObject { put("Referer", page) })
                             })
                         })
                     }
+                }
+                if (supportsSitePlayer(itemUrl)) addJsonObject {
+                    put("name", sitePlayerName)
+                    put("externalUrl", itemUrl)
                 }
                 addJsonObject {
                     put("name", "Open on website")

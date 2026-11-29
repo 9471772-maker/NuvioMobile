@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.nuvio.app.features.addons.WebsiteCatalogAddons
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -232,6 +233,24 @@ fun StreamsScreen(
 
     if (showLoadingScreen) return
 
+    var siteStream by remember(videoId) { mutableStateOf<StreamItem?>(null) }
+    val selectStream: (StreamItem, Long?, Float?) -> Unit = { stream, position, fraction ->
+        val page = stream.externalUrl
+        if (page != null && stream.name == WebsiteCatalogAddons.sitePlayerName &&
+            WebsiteCatalogAddons.supportsSitePlayer(page)) {
+            siteStream = stream
+        } else {
+            onStreamSelected(stream, position, fraction)
+        }
+    }
+    siteStream?.let { stream ->
+        WebsitePlayerDialog(stream.externalUrl.orEmpty(), onClose = { siteStream = null }) { media, referer ->
+            siteStream = null
+            val hints = stream.behaviorHints.copy(proxyHeaders = StreamProxyHeaders(request = mapOf("Referer" to referer)))
+            onStreamSelected(stream.copy(url = media, externalUrl = null, behaviorHints = hints),
+                effectiveResumePositionMs, effectiveResumeProgressFraction)
+        }
+    }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -255,9 +274,7 @@ fun StreamsScreen(
                 appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
                 resumePositionMs = effectiveResumePositionMs,
                 resumeProgressFraction = effectiveResumeProgressFraction,
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    onStreamSelected(stream, positionMs, progressFraction)
-                },
+                onStreamSelected = selectStream,
                 onStreamLongPress = { stream -> streamActionsTarget = stream },
                 onRefresh = reloadStreams,
             )
@@ -277,9 +294,7 @@ fun StreamsScreen(
                 appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
                 resumePositionMs = effectiveResumePositionMs,
                 resumeProgressFraction = effectiveResumeProgressFraction,
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    onStreamSelected(stream, positionMs, progressFraction)
-                },
+                onStreamSelected = selectStream,
                 onStreamLongPress = { stream -> streamActionsTarget = stream },
                 onRefresh = reloadStreams,
             )
