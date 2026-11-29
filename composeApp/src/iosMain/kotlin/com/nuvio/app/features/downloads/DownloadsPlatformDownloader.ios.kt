@@ -316,6 +316,14 @@ private class IosDownloadDelegate(
 
         if (statusCode in 200..299) {
             val isPartialResume = attemptedRangeRequest && statusCode == 206 && resumeFromBytes > 0L
+            if (statusCode == 206) {
+                val start = nextResult.contentRange?.substringAfter("bytes ", "")?.substringBefore('-')?.toLongOrNull()
+                if (start != if (isPartialResume) resumeFromBytes else 0L) {
+                    fileError = IllegalStateException("Server returned an invalid download range")
+                    completionHandler(0L)
+                    return
+                }
+            }
             startingBytesForResponse = if (isPartialResume) resumeFromBytes else 0L
             bytesWrittenForResponse = 0L
             totalBytesForResponse = resolveTotalBytes(
@@ -376,16 +384,16 @@ private class IosDownloadDelegate(
     ) {
         closeOutputFile()
 
+        val error = fileError
+        if (error != null) {
+            completion.completeExceptionally(error)
+            return
+        }
+
         if (didCompleteWithError != null) {
             completion.completeExceptionally(
                 IllegalStateException(didCompleteWithError.localizedDescription),
             )
-            return
-        }
-
-        val error = fileError
-        if (error != null) {
-            completion.completeExceptionally(error)
             return
         }
 
