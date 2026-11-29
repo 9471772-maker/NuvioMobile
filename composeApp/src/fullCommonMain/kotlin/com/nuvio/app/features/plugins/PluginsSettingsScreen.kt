@@ -80,6 +80,19 @@ import nuvio.composeapp.generated.resources.plugins_test_failed
 import nuvio.composeapp.generated.resources.plugins_test_results_count
 import org.jetbrains.compose.resources.stringResource
 
+private val suggestedPluginRepositories = listOf(
+    "Baechu Squad · Korean variety shows" to "https://autovalue.github.io/nuvio-plugins/manifest.json",
+    "CB Provider Repo" to "https://raw.githubusercontent.com/SA7ANI/cb-providers/refs/heads/main/manifest.json",
+    "Dustico's Repo" to "https://raw.githubusercontent.com/dustincos/nuvio-plugins/refs/heads/source/manifest.json",
+    "FontesBR" to "https://raw.githubusercontent.com/viniciusss100/nuvio-plugins/refs/heads/main/manifest.json",
+    "NiakVIO" to "https://raw.githubusercontent.com/niakw/NiakVIO/refs/heads/main/manifest.json",
+    "Nuvio Stream Bundle" to "https://raw.githubusercontent.com/mutedfalcontv/nuvio-plugins/refs/heads/main/manifest.json",
+    "Onrcvn" to "https://raw.githubusercontent.com/onrcvndev/nuvio-providers/refs/heads/main/manifest.json",
+    "Ray's Plugins" to "https://raw.githubusercontent.com/hihihihihiiray/nuvio-plugins/refs/heads/main/manifest.json",
+    "Swapvar Repo" to "https://raw.githubusercontent.com/swapvar16-coder/Nuvio-providers/refs/heads/main/manifest.json",
+    "Yoru's Repo" to "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
+)
+
 private val builtInChannelSources = mapOf(
     "Balkan TV" to "https://prostopadla.github.io/balkan-tv-stremio/manifest.json",
     "BG Live TV" to "https://tv.masoko.net/manifest.json",
@@ -245,14 +258,17 @@ fun PluginsSettingsPageContent(
 
         NuvioSectionLabel(stringResource(Res.string.plugins_section_add_repo))
         NuvioSurfaceCard {
-            NuvioPrimaryButton(
-                text = "Use Baechu Squad · Korean variety shows",
-                enabled = !isAdding && sortedRepos.none { it.manifestUrl == "https://autovalue.github.io/nuvio-plugins/manifest.json" },
-                onClick = {
-                    repositoryUrl = "https://autovalue.github.io/nuvio-plugins/manifest.json"
-                    message = null
-                },
-            )
+            suggestedPluginRepositories.forEach { (name, url) ->
+                val installed = sortedRepos.any { it.manifestUrl == url }
+                NuvioPrimaryButton(
+                    text = if (installed) "$name · Installed" else "Use $name",
+                    enabled = !isAdding && !installed,
+                    onClick = {
+                        repositoryUrl = url
+                        message = null
+                    },
+                )
+            }
             NuvioInputField(
                 value = repositoryUrl,
                 onValueChange = {
