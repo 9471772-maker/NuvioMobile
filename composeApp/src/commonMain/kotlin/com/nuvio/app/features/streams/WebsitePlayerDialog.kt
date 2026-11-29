@@ -3,6 +3,8 @@ package com.nuvio.app.features.streams
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -21,25 +23,55 @@ internal const val currentWebsiteVideo = """
 })(window)
 """
 
+private enum class WebsiteVideoAction { Play, Download }
+
 @Composable
-internal fun WebsitePlayerDialog(page: String, onClose: () -> Unit, onNative: (String, String) -> Unit) {
+internal fun WebsitePlayerDialog(
+    page: String,
+    onClose: () -> Unit,
+    onDownload: (String, String) -> String,
+    onNative: (String, String) -> Unit,
+) {
     var request by remember(page) { mutableStateOf(0) }
-    var message by remember(page) { mutableStateOf(false) }
+    var pending by remember(page) { mutableStateOf<WebsiteVideoAction?>(null) }
+    var message by remember(page) { mutableStateOf("") }
+    fun requestVideo(action: WebsiteVideoAction) {
+        if (pending != null) return
+        pending = action
+        message = ""
+        request++
+    }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row {
                     TextButton(onClick = onClose) { Text("Close") }
-                    TextButton(onClick = { request++ }) { Text("Use Nuvio player") }
+                    TextButton(enabled = pending == null, onClick = { requestVideo(WebsiteVideoAction.Play) }) {
+                        Text("Use Nuvio player")
+                    }
                 }
-                if (message) Text("Start the video on the page first. Some videos play only in this view.")
-                WebsitePlayerView(page, request, Modifier.weight(1f).fillMaxWidth()) { result ->
-                    val values = runCatching { Json.parseToJsonElement(result) as? JsonArray }.getOrNull()
-                    fun value(index: Int) = (values?.getOrNull(index) as? JsonPrimitive)?.contentOrNull
-                        ?.takeIf { it.startsWith("https://") && runCatching { Url(it).host.isNotBlank() }.getOrDefault(false) }
-                    val media = value(0)
-                    val referer = value(1)
-                    if (media != null && referer != null) onNative(media, referer) else message = true
+                if (message.isNotEmpty()) Text(message)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    WebsitePlayerView(page, request, Modifier.fillMaxSize()) { result ->
+                        val action = pending
+                        pending = null
+                        val values = runCatching { Json.parseToJsonElement(result) as? JsonArray }.getOrNull()
+                        fun value(index: Int) = (values?.getOrNull(index) as? JsonPrimitive)?.contentOrNull
+                            ?.takeIf { it.startsWith("https://") && runCatching { Url(it).host.isNotBlank() }.getOrDefault(false) }
+                        val media = value(0)
+                        val referer = value(1)
+                        if (media == null || referer == null) {
+                            message = "Start the film on the page. Nuvio needs a direct video link to play or download it."
+                        } else when (action) {
+                            WebsiteVideoAction.Download -> message = onDownload(media, referer)
+                            WebsiteVideoAction.Play -> onNative(media, referer)
+                            null -> Unit
+                        }
+                    }
+                    ExtendedFloatingActionButton(
+                        onClick = { requestVideo(WebsiteVideoAction.Download) },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    ) { Text("Download") }
                 }
             }
         }

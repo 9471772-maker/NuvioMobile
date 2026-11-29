@@ -244,11 +244,20 @@ fun StreamsScreen(
         }
     }
     siteStream?.let { stream ->
-        WebsitePlayerDialog(stream.externalUrl.orEmpty(), onClose = { siteStream = null }) { media, referer ->
+        fun websiteMedia(url: String, page: String): StreamItem {
+            val hints = stream.behaviorHints.copy(proxyHeaders = StreamProxyHeaders(request = mapOf("Referer" to page)))
+            return stream.copy(url = url, externalUrl = null, behaviorHints = hints)
+        }
+        WebsitePlayerDialog(stream.externalUrl.orEmpty(), onClose = { siteStream = null }, onDownload = { media, page ->
+            DownloadsRepository.enqueueFromStream(
+                contentType = type, videoId = videoId, parentMetaId = parentMetaId, parentMetaType = parentMetaType,
+                title = title, logo = logo, poster = poster, background = background,
+                seasonNumber = seasonNumber, episodeNumber = episodeNumber, episodeTitle = episodeTitle,
+                episodeThumbnail = episodeThumbnail, stream = websiteMedia(media, page), replaceExisting = false,
+            ).toastMessage()
+        }) { media, page ->
             siteStream = null
-            val hints = stream.behaviorHints.copy(proxyHeaders = StreamProxyHeaders(request = mapOf("Referer" to referer)))
-            onStreamSelected(stream.copy(url = media, externalUrl = null, behaviorHints = hints),
-                effectiveResumePositionMs, effectiveResumeProgressFraction)
+            onStreamSelected(websiteMedia(media, page), effectiveResumePositionMs, effectiveResumeProgressFraction)
         }
     }
     BoxWithConstraints(
