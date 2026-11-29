@@ -216,11 +216,26 @@ internal object WebsiteCatalogAddons {
 
     internal fun directWebsiteMedia(html: String, itemUrl: String): List<String> {
         val document = Ksoup.parse(html, itemUrl)
+        val movieBox = Url(itemUrl).host == "moviebox01.com"
+        val previewUrls = if (movieBox) {
+            document.select("video.pc-hero-bg-video[src], video.pc-hero-bg-video source[src]")
+                .map { it.absUrl("src") }.toSet()
+        } else emptySet()
         val directUrls = buildList {
-            val movieBox = Url(itemUrl).host == "moviebox01.com"
-            val previewUrls = if (movieBox) document.select("video.pc-hero-bg-video[src]").map { it.absUrl("src") }.toSet() else emptySet()
+            if (movieBox) {
+                document.selectFirst("script#__NUXT_DATA__")?.let { script ->
+                    val table = runCatching { Json.parseToJsonElement(script.data()) as? JsonArray }.getOrNull()
+                    if (table != null) {
+                        for (state in table.filterIsInstance<JsonObject>()) {
+                            if ("playStatus" !in state || "playbackSourceMode" !in state) continue
+                            val index = state.text("url")?.toIntOrNull() ?: continue
+                            val source = (table.getOrNull(index) as? JsonPrimitive)?.contentOrNull ?: continue
+                            add(source to "")
+                        }
+                    }
+                }
+            }
             for (element in document.select("video, video source")) {
-                if (element.absUrl("src") in previewUrls) continue
                 for (attribute in listOf("src", "data-src", "data-hls", "data-source")) {
                     if (element.hasAttr(attribute)) add(element.absUrl(attribute) to element.attr("type"))
                 }
@@ -238,11 +253,11 @@ internal object WebsiteCatalogAddons {
                 val config = script.data().replace("\\/", "/")
                 for (match in playerMediaField.findAll(config)) {
                     val candidate = match.groupValues[1]
-                    if (candidate !in previewUrls) add(candidate to "")
+                    add(candidate to "")
                 }
             }
             for (element in document.select("meta[property=og:video], meta[property=og:video:url], meta[property=og:video:secure_url]")) {
-                if (element.absUrl("content") !in previewUrls) add(element.absUrl("content") to "")
+                add(element.absUrl("content") to "")
             }
             for (script in document.select("script[type=application/ld+json]")) {
                 val data = runCatching { Json.parseToJsonElement(script.data()) }.getOrNull()
@@ -251,6 +266,7 @@ internal object WebsiteCatalogAddons {
         }
 
         return directUrls.mapNotNull { (candidate, declaredType) ->
+            if (candidate in previewUrls) return@mapNotNull null
             if (!candidate.startsWith("https://", ignoreCase = true)) return@mapNotNull null
             val url = runCatching { Url(candidate) }.getOrNull() ?: return@mapNotNull null
             val format = url.encodedPath.substringAfterLast('.').lowercase()
