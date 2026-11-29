@@ -103,7 +103,7 @@ internal object WebsiteCatalogAddons {
         val media = linkedMapOf<String, String>()
         val html = fetchPlayerPage(itemUrl)
         if (html != null) {
-            directWebsiteMedia(html, itemUrl).forEach { media[it] = itemUrl }
+            playableWebsiteMedia(html, itemUrl).forEach { media[it] = itemUrl }
             if (media.isEmpty()) {
                 val frameUrls = Ksoup.parse(html, itemUrl).select("iframe[src], iframe[data-src]")
                     .map { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
@@ -113,7 +113,7 @@ internal object WebsiteCatalogAddons {
                     }.distinct().take(3)
                 for (frame in frameUrls) {
                     val page = fetchPlayerPage(frame, itemUrl) ?: continue
-                    directWebsiteMedia(page, frame).forEach { media[it] = frame }
+                    playableWebsiteMedia(page, frame).forEach { media[it] = frame }
                     if (media.isNotEmpty()) break
                 }
             }
@@ -138,6 +138,23 @@ internal object WebsiteCatalogAddons {
             })
         }.toString()
     }
+
+    private suspend fun playableWebsiteMedia(html: String, page: String): List<String> =
+        directWebsiteMedia(html, page).filter { candidate ->
+            if (Url(candidate).host != "gvideo.eporner.com") return@filter true
+            try {
+                val response = httpRequestRaw("HEAD", candidate, mapOf("Referer" to page), "")
+                val type = response.headers.entries.firstOrNull {
+                    it.key.equals("Content-Type", ignoreCase = true)
+                }?.value.orEmpty()
+                response.status == 405 || response.status == 501 ||
+                    (response.status in 200..299 && !type.startsWith("text/html", ignoreCase = true))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                true // Some media endpoints support only GET.
+            }
+        }
 
     private suspend fun fetchPlayerPage(url: String, referer: String? = null): String? = try {
         httpGetTextWithHeaders(url, buildMap {
@@ -176,7 +193,6 @@ internal object WebsiteCatalogAddons {
         return directUrls.mapNotNull { (candidate, declaredType) ->
             if (!candidate.startsWith("https://", ignoreCase = true)) return@mapNotNull null
             val url = runCatching { Url(candidate) }.getOrNull() ?: return@mapNotNull null
-            if (url.host == "gvideo.eporner.com") return@mapNotNull null
             val format = url.encodedPath.substringAfterLast('.').lowercase()
             val mime = declaredType.substringBefore(';').trim().lowercase()
             candidate.takeIf {
