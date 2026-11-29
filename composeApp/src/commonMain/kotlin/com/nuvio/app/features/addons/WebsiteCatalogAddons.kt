@@ -41,7 +41,7 @@ internal object WebsiteCatalogAddons {
             val suffix = id.removePrefix(prefix)
             val path = if (key == "krx18") "/movies/$suffix" else suffix
             if (!itemPath.matches(path)) return null
-            return origin + path + if (key == "moviebox") "" else "/"
+            return origin + path + if (key in setOf("moviebox", "badnews")) "" else "/"
         }
     }
 
@@ -62,11 +62,14 @@ internal object WebsiteCatalogAddons {
             Regex("/(?:thai/|movies?/|videos?/)?[a-zA-Z0-9_-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
         Source("xhamster", "Xhamster · Search", "https://xhamster.com/search/new",
             Regex("/videos/[a-zA-Z0-9_-]+"), "a[href*='/videos/']"),
+        Source("badnews", "Bad.news", "https://bad.news/",
+            Regex("/t/[0-9]+"), "a[href*='/t/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
     )
     private val itemResource = Regex("(meta|stream)/movie/([^/]+)\\.json")
     private val durationPrefix = Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s+")
+    private val playerMediaField = Regex("""(?:["'](?:file|src|playUrl|streamUrl|hlsUrl)["']|\bfile)\s*:\s*["'](https://[^"'\s\\]+)["']""")
     private val counterOnly = Regex("[\\d\\s.,:%]+")
 
     fun manifestForSource(url: String): String? =
@@ -81,6 +84,7 @@ internal object WebsiteCatalogAddons {
             if (query.isEmpty()) return """{"metas":[]}"""
             if (source.key == "eporner") epornerCatalog(source, forceRefresh, query)?.let { return it }
             val searchPage = when (source.key) {
+                "badnews" -> "${source.origin}/search/q-${query.encodeURLParameter()}"
                 "xhamster" -> "${source.origin}/search/${query.encodeURLParameter()}"
                 "eroticmv", "jennymovies" -> "${source.origin}/?s=${query.encodeURLParameter()}"
                 else -> source.url
@@ -123,7 +127,10 @@ internal object WebsiteCatalogAddons {
         val media = linkedMapOf<String, String>()
         val html = fetchPlayerPage(itemUrl)
         if (html != null) {
-            playableWebsiteMedia(html, itemUrl).forEach { media[it] = itemUrl }
+            if (Url(itemUrl).host == "www.eporner.com") {
+                epornerPlayerSources(html, itemUrl).forEach { media[it] = itemUrl }
+            }
+            if (media.isEmpty()) playableWebsiteMedia(html, itemUrl).forEach { media[it] = itemUrl }
             if (media.isEmpty()) {
                 val frameUrls = Ksoup.parse(html, itemUrl).select("iframe[src], iframe[data-src]")
                     .map { it.absUrl("data-src").ifBlank { it.absUrl("src") } }
@@ -159,6 +166,26 @@ internal object WebsiteCatalogAddons {
         }.toString()
     }
 
+    private suspend fun epornerPlayerSources(html: String, page: String): List<String> {
+        val id = Regex("/(?:video-|hd-porn/)([A-Za-z0-9]+)").find(Url(page).encodedPath)
+            ?.groupValues?.get(1) ?: return emptyList()
+        val token = Regex("""\bhash\s*[:=]\s*["']([0-9a-fA-F]{32})["']""").find(html)
+            ?.groupValues?.get(1) ?: return emptyList()
+        val key = token.chunked(8).joinToString("") { it.toLong(16).toString(36) }
+        val endpoint = "https://www.eporner.com/xhr/video/$id?hash=$key&device=generic&domain=www.eporner.com&fallback=false"
+        val payload = fetchPlayerPage(endpoint, page) ?: return emptyList()
+        val data = runCatching { Json.parseToJsonElement(payload) as? JsonObject }.getOrNull()
+        val formats = data?.get("sources") as? JsonObject ?: return emptyList()
+        return formats.entries.sortedBy { it.key != "mp4" }.flatMap { (_, group) ->
+            (group as? JsonObject)?.entries.orEmpty().sortedBy {
+                val height = it.key.takeWhile(Char::isDigit).toIntOrNull() ?: 720
+                kotlin.math.abs(height - 720)
+            }.mapNotNull { (_, format) ->
+                (format as? JsonObject)?.text("src")?.takeIf { it.startsWith("https://") }
+            }
+        }.distinct()
+    }
+
     private suspend fun playableWebsiteMedia(html: String, page: String): List<String> =
         directWebsiteMedia(html, page).filter { candidate ->
             if (Url(candidate).host != "gvideo.eporner.com") return@filter true
@@ -190,8 +217,11 @@ internal object WebsiteCatalogAddons {
     internal fun directWebsiteMedia(html: String, itemUrl: String): List<String> {
         val document = Ksoup.parse(html, itemUrl)
         val directUrls = buildList {
+            val movieBox = Url(itemUrl).host == "moviebox01.com"
+            val previewUrls = if (movieBox) document.select("video.pc-hero-bg-video[src]").map { it.absUrl("src") }.toSet() else emptySet()
             for (element in document.select("video, video source")) {
-                for (attribute in listOf("src", "data-src", "data-hls")) {
+                if (element.absUrl("src") in previewUrls) continue
+                for (attribute in listOf("src", "data-src", "data-hls", "data-source")) {
                     if (element.hasAttr(attribute)) add(element.absUrl(attribute) to element.attr("type"))
                 }
             }
@@ -204,12 +234,19 @@ internal object WebsiteCatalogAddons {
             for (element in document.select("link[rel=preload][as=video][href], a[href$=.m3u8], a[href$=.mp4]")) {
                 add(element.absUrl("href") to element.attr("type"))
             }
+            for (script in document.select("script:not([src])")) {
+                val config = script.data().replace("\\/", "/")
+                for (match in playerMediaField.findAll(config)) {
+                    val candidate = match.groupValues[1]
+                    if (candidate !in previewUrls) add(candidate to "")
+                }
+            }
             for (element in document.select("meta[property=og:video], meta[property=og:video:url], meta[property=og:video:secure_url]")) {
-                add(element.absUrl("content") to "")
+                if (element.absUrl("content") !in previewUrls) add(element.absUrl("content") to "")
             }
             for (script in document.select("script[type=application/ld+json]")) {
                 val data = runCatching { Json.parseToJsonElement(script.data()) }.getOrNull()
-                if (data != null) addVideoMetadata(data)
+                if (data != null && !movieBox) addVideoMetadata(data)
             }
         }
 
