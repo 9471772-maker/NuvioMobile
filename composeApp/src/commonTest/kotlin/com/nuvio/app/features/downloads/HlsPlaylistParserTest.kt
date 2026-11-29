@@ -8,6 +8,24 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
 class HlsPlaylistParserTest {
+    @Test
+    fun offlinePackageRewritesSignedSegmentAndMapUrls() = kotlinx.coroutines.test.runTest {
+        val url = "https://cdn.example/video/index.m3u8"
+        val fetched = mutableMapOf<String, String>()
+        val written = mutableMapOf<String, String>()
+        writeHlsOfflinePackage(url, {
+            HlsPlaylistParser.parse(
+                "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4?token=x\"\n#EXTINF:2,\nclip.m4s?token=y\n#EXT-X-ENDLIST",
+                it,
+            )
+        }, { remote, local -> fetched[remote] = local; 128L },
+            { path, text -> written[path] = text })
+        val playlist = written.getValue("index.m3u8")
+        assertEquals(2, fetched.size)
+        assertFalse("token=" in playlist)
+        fetched.values.forEach { assertTrue(it in playlist) }
+    }
+
 
     @Test
     fun parsesMasterPlaylistAndSelectsHighestBandwidthVariant() {

@@ -285,8 +285,8 @@ internal object WebsiteCatalogAddons {
             val format = url.encodedPath.substringAfterLast('.').lowercase()
             val mime = declaredType.substringBefore(';').trim().lowercase()
             candidate.takeIf {
-                format in setOf("mp4", "m4v", "webm", "m3u8", "mpd") ||
-                    mime in setOf("video/mp4", "video/webm", "application/vnd.apple.mpegurl",
+                format in setOf("mp4", "m4v", "webm", "mkv", "mov", "m3u8", "mpd") ||
+                    mime in setOf("video/mp4", "video/webm", "video/x-matroska", "video/quicktime", "application/vnd.apple.mpegurl",
                         "application/x-mpegurl", "application/dash+xml")
             }
         }.distinct()

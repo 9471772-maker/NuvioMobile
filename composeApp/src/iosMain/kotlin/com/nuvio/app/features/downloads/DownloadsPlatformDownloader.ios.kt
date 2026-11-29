@@ -19,6 +19,12 @@ import nuvio.composeapp.generated.resources.downloads_error_partial_file_not_ope
 import nuvio.composeapp.generated.resources.downloads_error_write_partial_file_failed
 import nuvio.composeapp.generated.resources.network_request_failed_http
 import org.jetbrains.compose.resources.getString
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.stringWithContentsOfFile
+import platform.Foundation.writeToFile
+import io.ktor.http.Url
 import platform.Foundation.NSError
 import platform.Foundation.NSDate
 import platform.Foundation.NSData
@@ -85,6 +91,14 @@ internal actual object DownloadsPlatformDownloader {
             try {
                 withDownloadSource(request.item) { source ->
                     val transferRequest = DownloadPlatformRequest(source)
+                    if (source.isHls) {
+                        val bytes = downloadIosHlsPackage(source, tempPath, handle, onProgress)
+                        DownloadSubtitles.prepare(request.item, NSURL.fileURLWithPath("$tempPath/index.m3u8").absoluteString!!)
+                        removePathIfExists(destinationPath)
+                        check(NSFileManager.defaultManager.moveItemAtPath(tempPath, destinationPath, null))
+                        onSuccess(NSURL.fileURLWithPath("$destinationPath/index.m3u8").absoluteString!!, bytes)
+                        return@withDownloadSource
+                    }
                     DownloadSubtitles.prepare(request.item, NSURL.fileURLWithPath(destinationPath).absoluteString!!)
                     var resumeFromBytes = fileSizeOrNull(tempPath)?.coerceAtLeast(0L) ?: 0L
 
@@ -117,15 +131,7 @@ internal actual object DownloadsPlatformDownloader {
                     }
 
                     val mimeType = result.mimeType?.substringBefore(";")?.trim()?.lowercase()
-                    val invalidResponseType = !request.item.isHls && mimeType != null && (
-                        mimeType == "text/html" ||
-                        mimeType == "application/xhtml+xml" ||
-                        mimeType.contains("json") ||
-                        mimeType == "application/xml" ||
-                        mimeType == "text/xml" ||
-                        mimeType.endsWith("+xml")
-                    )
-                    if (invalidResponseType) {
+                    if (isDownloadErrorDocument(mimeType)) {
                         removePathIfExists(tempPath)
                         error("Download returned an invalid response instead of video (HTTP ${result.statusCode}, ${mimeType}, ${result.finalHost ?: "unknown host"}).")
                     }
@@ -190,7 +196,7 @@ internal actual object DownloadsPlatformDownloader {
         if (localFileUri.isNullOrBlank()) return false
         val path = localFileUri.toLocalPath() ?: return false
         if (NSFileManager.defaultManager.fileExistsAtPath(path)) {
-            return removePathIfExists(path)
+            return removePathIfExists(if (path.endsWith(".hls/index.m3u8")) path.substringBeforeLast('/') else path)
         }
 
         val fileName = path.substringAfterLast('/').takeIf { it.isNotBlank() } ?: return false
@@ -214,6 +220,9 @@ internal actual object DownloadsPlatformDownloader {
             ?: localFileUri?.toLocalPath()?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: return null
         val currentPath = "${downloadsDirectoryPath()}/$fileName"
+        if (fileName.endsWith(".hls") && NSFileManager.defaultManager.fileExistsAtPath("$currentPath/index.m3u8")) {
+            return NSURL.fileURLWithPath("$currentPath/index.m3u8").absoluteString
+        }
         return if (NSFileManager.defaultManager.fileExistsAtPath(currentPath)) {
             NSURL.fileURLWithPath(currentPath).absoluteString ?: "file://$currentPath"
         } else {
@@ -262,6 +271,7 @@ private data class IosDownloadResult(
     val contentLength: Long?,
     val mimeType: String?,
     val finalHost: String?,
+    val finalUrl: String?,
 )
 
 @OptIn(ExperimentalForeignApi::class)
@@ -300,6 +310,7 @@ private class IosDownloadDelegate(
                 ?.takeIf { it > 0L },
             mimeType = didReceiveResponse.MIMEType,
             finalHost = didReceiveResponse.URL?.host,
+            finalUrl = didReceiveResponse.URL?.absoluteString,
         )
         result = nextResult
 
@@ -332,6 +343,7 @@ private class IosDownloadDelegate(
     ) {
         if (fileError != null) return
 
+        if ((result?.statusCode ?: 0) !in 200..299) return
         val file = outputFile ?: run {
             fileError = IllegalStateException(runBlocking { getString(Res.string.downloads_error_partial_file_not_open) })
             return
@@ -429,7 +441,58 @@ private fun NSURLResponse?.toDownloadResult(): IosDownloadResult {
             ?.takeIf { it > 0L },
         mimeType = this?.MIMEType,
         finalHost = this?.URL?.host,
+        finalUrl = this?.URL?.absoluteString,
     )
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private suspend fun downloadIosHlsPackage(
+    item: DownloadItem,
+    stage: String,
+    handle: IosDownloadsTaskHandle,
+    onProgress: (Long, Long?) -> Unit,
+): Long {
+    val files = NSFileManager.defaultManager
+    removePathIfExists(stage)
+    check(files.createDirectoryAtPath(stage, true, null, null))
+    val origin = Url(item.sourceUrl)
+    var total = 0L
+
+    suspend fun fetch(url: String, target: String): IosDownloadResult {
+        val uri = Url(url)
+        require(uri.protocol.name in setOf("http", "https"))
+        val headers = if (uri.protocol == origin.protocol && uri.host == origin.host && uri.port == origin.port) {
+            item.sourceHeaders.filterKeys { !it.equals("Range", true) && !it.equals("If-Range", true) }
+        } else emptyMap()
+        check(files.createDirectoryAtPath(target.substringBeforeLast('/'), true, null, null))
+        val result = performDownloadRequest(
+            DownloadPlatformRequest(item.copy(sourceUrl = url, sourceHeaders = headers)),
+            null, 0L, target, handle,
+        ) { count, _ -> onProgress(total + count, null) }
+        check(result.statusCode in 200..299 && !isDownloadErrorDocument(result.mimeType)) {
+            "HLS resource returned HTTP ${result.statusCode} (${result.mimeType})"
+        }
+        total += fileSizeOrNull(target) ?: error("Missing HLS resource")
+        return result
+    }
+
+    val scratch = "$stage/remote-playlist"
+    writeHlsOfflinePackage(item.sourceUrl, { url ->
+        val response = fetch(url, scratch)
+        val text = NSString.stringWithContentsOfFile(scratch, NSUTF8StringEncoding, null)
+            ?: error("Invalid HLS playlist")
+        HlsPlaylistParser.parse(text, response.finalUrl ?: url)
+    }, { url, path ->
+        val target = "$stage/$path"
+        fetch(url, target)
+        fileSizeOrNull(target) ?: error("Missing HLS resource")
+    }) { path, text ->
+        val target = "$stage/$path"
+        check(files.createDirectoryAtPath(target.substringBeforeLast('/'), true, null, null))
+        check(NSString.create(string = text).writeToFile(target, true, NSUTF8StringEncoding, null))
+    }
+    removePathIfExists(scratch)
+    return total
 }
 
 @OptIn(ExperimentalForeignApi::class)

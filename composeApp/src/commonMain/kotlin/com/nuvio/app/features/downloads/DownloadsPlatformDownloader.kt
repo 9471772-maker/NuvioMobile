@@ -44,3 +44,9 @@ internal expect object DownloadsPlatformDownloader {
 
     fun openDownloadsDirectory(): Boolean
 }
+
+internal fun isDownloadErrorDocument(contentType: String?): Boolean {
+    val type = contentType?.substringBefore(';')?.trim()?.lowercase() ?: return false
+    return type in setOf("text/html", "application/xhtml+xml", "application/json", "application/xml", "text/xml") ||
+        type.endsWith("+json") || type.endsWith("+xml")
+}

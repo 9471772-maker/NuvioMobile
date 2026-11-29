@@ -64,6 +64,9 @@ internal suspend fun transferAndroidDownload(
                         return@use
                     }
                     if (!response.isSuccessful) throw DownloadHttpException(response.code)
+                    if (isDownloadErrorDocument(response.header("Content-Type"))) {
+                        throw IOException("Server returned a document instead of media")
+                    }
                     val range = response.header("Content-Range")?.let(::parseDownloadContentRange)
                     val resumed = response.code == 206
                     if (resumed && (range == null || range.first != offset)) {
