@@ -40,6 +40,8 @@ import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.features.addons.AddAddonResult
+import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.plugins.runtime.PluginRuntime
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -77,6 +79,50 @@ import nuvio.composeapp.generated.resources.plugins_test_error_title
 import nuvio.composeapp.generated.resources.plugins_test_failed
 import nuvio.composeapp.generated.resources.plugins_test_results_count
 import org.jetbrains.compose.resources.stringResource
+
+private val builtInChannelSources = mapOf(
+    "Balkan TV" to "https://prostopadla.github.io/balkan-tv-stremio/manifest.json",
+    "BG Live TV" to "https://tv.masoko.net/manifest.json",
+    "SCARY.NETWORK Horror Live TV" to "https://iptv.scary.network/manifest.json",
+    "TV BR Unificada" to "https://tv-br-unificada.vercel.app/manifest.json",
+)
+
+@Composable
+private fun BuiltInChannelSources() {
+    LaunchedEffect(Unit) { AddonRepository.initialize() }
+    val state by AddonRepository.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var installing by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    NuvioSectionLabel("Live TV channels")
+    NuvioSurfaceCard {
+        Text("Install a channel catalog to browse it on Home. Manage it under Installed Addons.")
+        builtInChannelSources.forEach { (name, url) ->
+            val installed = state.addons.any { it.manifestUrl == url }
+            NuvioPrimaryButton(
+                text = when {
+                    installed -> "$name · Installed"
+                    installing == url -> "$name · Installing…"
+                    else -> "Install $name"
+                },
+                enabled = !installed && installing == null,
+                onClick = {
+                    installing = url
+                    error = null
+                    scope.launch {
+                        try {
+                            val result = AddonRepository.addAddon(url)
+                            if (result is AddAddonResult.Error) error = result.message
+                        } finally {
+                            installing = null
+                        }
+                    }
+                },
+            )
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
 
 @Composable
 fun PluginsSettingsPageContent(
@@ -124,6 +170,7 @@ fun PluginsSettingsPageContent(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        BuiltInChannelSources()
         NuvioSectionLabel(stringResource(Res.string.plugins_section_overview))
         NuvioSurfaceCard {
             Row(
@@ -198,6 +245,14 @@ fun PluginsSettingsPageContent(
 
         NuvioSectionLabel(stringResource(Res.string.plugins_section_add_repo))
         NuvioSurfaceCard {
+            NuvioPrimaryButton(
+                text = "Use Baechu Squad · Korean variety shows",
+                enabled = !isAdding && sortedRepos.none { it.manifestUrl == "https://autovalue.github.io/nuvio-plugins/manifest.json" },
+                onClick = {
+                    repositoryUrl = "https://autovalue.github.io/nuvio-plugins/manifest.json"
+                    message = null
+                },
+            )
             NuvioInputField(
                 value = repositoryUrl,
                 onValueChange = {
