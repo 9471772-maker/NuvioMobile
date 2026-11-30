@@ -8,6 +8,14 @@ import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
     @Test
+    fun websiteSearchMatchesMultipleTermsAcrossFields() {
+        assertTrue(matchesWebsiteSearch("18+ KRX18", "Philippines Films (18+)", "https://krx18.com/"))
+        assertTrue(matchesWebsiteSearch("2023 suki", "Suki (2023)"))
+        assertTrue(matchesWebsiteSearch("影片", "最新影片"))
+        assertFalse(matchesWebsiteSearch("suki 2024", "Suki (2023)"))
+    }
+
+    @Test
     fun eroticMvFilmCanOpenInNuvioWebsitePlayer() {
         assertTrue(WebsiteCatalogAddons.supportsSitePlayer("https://eroticmv.com/suki-2023/"))
         assertFalse(WebsiteCatalogAddons.supportsSitePlayer("https://eroticmv.com/category/country/philippines/"))

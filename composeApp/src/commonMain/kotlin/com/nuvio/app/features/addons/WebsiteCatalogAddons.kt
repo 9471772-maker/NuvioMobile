@@ -25,6 +25,13 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+private val websiteSearchWords = Regex("[\\p{L}\\p{M}\\p{N}]+")
+
+internal fun matchesWebsiteSearch(query: String, vararg fields: String): Boolean {
+    val searchableText = fields.joinToString(" ")
+    return websiteSearchWords.findAll(query).all { searchableText.contains(it.value, ignoreCase = true) }
+}
+
 internal object WebsiteCatalogAddons {
     private data class Source(
         val key: String,
@@ -75,6 +82,7 @@ internal object WebsiteCatalogAddons {
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
     )
+    private const val emptyCatalog = """{"metas":[]}"""
     private val itemResource = Regex("(meta|stream)/movie/([^/]+)\\.json")
     private val durationPrefix = Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s+")
     private val playerMediaField = Regex("""(?:["'](?:file|src|playUrl|streamUrl|hlsUrl)["']|\bfile)\s*:\s*["'](https://[^"'\s\\]+)["']""")
@@ -89,15 +97,27 @@ internal object WebsiteCatalogAddons {
         val searchPrefix = "catalog/movie/${source.catalogId}/search="
         if (resource.startsWith(searchPrefix) && resource.endsWith(".json")) {
             val query = resource.removePrefix(searchPrefix).removeSuffix(".json").decodeURLPart().trim()
-            if (query.isEmpty()) return """{"metas":[]}"""
-            if (source.key == "eporner") epornerCatalog(source, forceRefresh, query)?.let { return it }
+            if (query.isEmpty()) return emptyCatalog
+            if (source.key == "eporner") {
+                epornerCatalog(source, forceRefresh, query)?.takeUnless { it == emptyCatalog }?.let { return it }
+            }
             val searchPage = when (source.key) {
                 "badnews" -> "${source.origin}/search/q-${query.encodeURLParameter()}"
                 "xhamster" -> "${source.origin}/search/${query.encodeURLParameter()}"
                 "eroticmv", "jennymovies" -> "${source.origin}/?s=${query.encodeURLParameter()}"
-                else -> source.url
+                else -> null
             }
-            return catalog(source, fetchAddonHttpText(searchPage, forceRefresh), query, searchPage, forceRefresh)
+            if (searchPage != null) {
+                val results = try {
+                    catalog(source, fetchAddonHttpText(searchPage, forceRefresh), query, searchPage, forceRefresh)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    emptyCatalog
+                }
+                if (results != emptyCatalog) return results
+            }
+            return catalog(source, fetchAddonHttpText(source.url, forceRefresh), query, forceRefresh = forceRefresh)
         }
         return when (resource) {
             "manifest.json" -> manifest(source)
@@ -458,7 +478,7 @@ internal object WebsiteCatalogAddons {
                 .firstOrNull { it.isNotBlank() && !counterOnly.matches(it) } ?: return@mapNotNull null
             path to title
         }.distinctBy { it.first }.filter { (_, title) ->
-            query == null || page != source.url || title.contains(query, ignoreCase = true)
+            query == null || page != source.url || matchesWebsiteSearch(query, title)
         }
         check(query != null || items.isNotEmpty()) { "The website did not return a recognizable catalog." }
 

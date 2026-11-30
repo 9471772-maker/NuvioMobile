@@ -64,9 +64,12 @@ internal fun AddonDirectorySection(
 
         try {
             recommendations = AddonDirectoryRepository.recommended().filter {
-                it.name.contains(appliedSearch, ignoreCase = true) ||
-                    it.description.contains(appliedSearch, ignoreCase = true) ||
-                    it.websiteUrl?.contains(appliedSearch, ignoreCase = true) == true
+                if (it.websiteUrl != null) {
+                    matchesWebsiteSearch(appliedSearch, it.name, it.description, it.websiteUrl, it.categories.joinToString(" "))
+                } else {
+                    it.name.contains(appliedSearch, ignoreCase = true) ||
+                        it.description.contains(appliedSearch, ignoreCase = true)
+                }
             }
             if (category == "Websites") return@LaunchedEffect
             val combined = linkedMapOf<String, AddonDirectoryEntry>()
@@ -172,7 +175,7 @@ internal fun AddonDirectorySection(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
-            placeholder = { Text("Search addons...") },
+            placeholder = { Text(if (category == "Websites") "Search websites by name or domain" else "Search addons...") },
         )
         NuvioPrimaryButton(
             text = "Search directory",
