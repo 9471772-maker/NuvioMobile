@@ -47,6 +47,10 @@ class WebsiteCatalogPlaybackTest {
         val html = """
             <video class="pc-hero-bg-video" src="https://cdn.example/preview.mp4"></video>
             <link rel="preload" as="video" href="https://cdn.example/preview.mp4">
+            <div class="pc-detail-trailer">
+              <video><source src="https://cdn.example/mobile-trailer.mp4"></video>
+            </div>
+            <meta property="og:video" content="https://cdn.example/mobile-trailer.mp4">
             <script id="__NUXT_DATA__" type="application/json">
             [{"url":1,"playStatus":2,"playbackSourceMode":3},"https://cdn.example/full.m3u8",200,"hls"]
             </script>

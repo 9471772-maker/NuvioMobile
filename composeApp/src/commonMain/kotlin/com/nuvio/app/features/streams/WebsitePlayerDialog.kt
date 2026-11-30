@@ -13,8 +13,12 @@ import kotlinx.serialization.json.*
 
 internal const val currentWebsiteVideo = """
 (function findVideo(w) {
-  const active = Array.from(w.document.querySelectorAll('video')).find(v =>
-    !v.paused && !v.ended && !v.closest('.pc-hero-bg-video') && /^https:\/\//i.test(v.currentSrc));
+  const videos = Array.from(w.document.querySelectorAll('video'));
+  const previewSelector = '.pc-hero-bg-video, .pc-detail-trailer';
+  const previewSources = new Set(videos.filter(v => v.closest(previewSelector)).flatMap(v =>
+    [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source'), source => source.src)]));
+  const active = videos.find(v =>
+    !v.paused && !v.ended && !v.closest(previewSelector) && !previewSources.has(v.currentSrc) && /^https:\/\//i.test(v.currentSrc));
   if (active) return JSON.stringify([active.currentSrc, w.location.href]);
   for (let i = 0; i < w.frames.length; i++) {
     try { const source = findVideo(w.frames[i]); if (source) return source; } catch (_) {}

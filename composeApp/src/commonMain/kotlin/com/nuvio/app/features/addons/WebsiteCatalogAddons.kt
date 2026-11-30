@@ -250,8 +250,14 @@ internal object WebsiteCatalogAddons {
         val document = Ksoup.parse(html, itemUrl)
         val movieBox = Url(itemUrl).host == "moviebox01.com"
         val previewUrls = if (movieBox) {
-            document.select("video.pc-hero-bg-video[src], video.pc-hero-bg-video source[src]")
-                .map { it.absUrl("src") }.toSet()
+            document.select(
+                "video.pc-hero-bg-video, video.pc-hero-bg-video source, " +
+                    ".pc-detail-trailer video, .pc-detail-trailer video source",
+            )
+                .flatMap { element ->
+                    listOf("src", "data-src", "data-hls", "data-source").map(element::absUrl)
+                }
+                .filter(String::isNotBlank).toSet()
         } else emptySet()
         val directUrls = buildList {
             if (movieBox) {
