@@ -572,6 +572,7 @@ private fun normalizeManifestUrl(rawUrl: String): String {
     val query = withoutFragment.substringAfter("?", "")
     val path = withoutFragment.substringBefore("?").trimEnd('/')
     WebsiteCatalogAddons.manifestForSource(path)?.let { return it }
+    FreeFilmAddons.manifestForSource(path)?.let { return it }
     val manifestPath = if (path.endsWith("/manifest.json")) {
         path
     } else {

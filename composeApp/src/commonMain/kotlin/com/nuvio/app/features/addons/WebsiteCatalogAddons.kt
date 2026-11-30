@@ -91,7 +91,8 @@ internal object WebsiteCatalogAddons {
     private const val emptyCatalog = """{"metas":[]}"""
     private val itemResource = Regex("(meta|stream)/movie/([^/]+)\\.json")
     private val durationPrefix = Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?\\s+")
-    private val playerMediaField = Regex("""(?:["'](?:file|src|playUrl|streamUrl|hlsUrl)["']|\bfile)\s*:\s*["'](https://[^"'\s\\]+)["']""")
+    private val playerMediaField = Regex("""(?:["'](?:file|src|playUrl|streamUrl|hlsUrl|videoUrl)["']|\bfile)\s*:\s*["'](https://[^"'\s\\]+)["']""")
+    private val xvideosPlayerSource = Regex("""\bhtml5player\.setVideo(?:HLS|Url(?:High|Low))\s*\(\s*["'](https://[^"'\s\\]+)["']""")
     private val counterOnly = Regex("[\\d\\s.,:%]+")
 
     fun manifestForSource(url: String): String? =
@@ -158,7 +159,7 @@ internal object WebsiteCatalogAddons {
                                     movieBoxPosters(payload)[Url(itemUrl).encodedPath.trimEnd('/')]
                                         ?: detailPoster(document)
                                 }
-                                "krx18", "badnews" -> detailPoster(document)
+                                "krx18", "badnews", "xvideos", "youporn", "redtube" -> detailPoster(document)
                                 else -> null
                             }
                             poster?.let { put("poster", it) }
@@ -174,7 +175,7 @@ internal object WebsiteCatalogAddons {
     internal const val sitePlayerName = "Play website video inside Nuvio"
 
     internal fun supportsSitePlayer(url: String): Boolean =
-        sources.any { it.key in setOf("moviebox", "krx18", "pinayjuicy", "jennymovies", "eroticmv") &&
+        sources.any { it.key in setOf("moviebox", "krx18", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube") &&
             url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
 
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
@@ -277,7 +278,8 @@ internal object WebsiteCatalogAddons {
 
     internal fun directWebsiteMedia(html: String, itemUrl: String): List<String> {
         val document = Ksoup.parse(html, itemUrl)
-        val movieBox = Url(itemUrl).host == "moviebox01.com"
+        val host = Url(itemUrl).host
+        val movieBox = host == "moviebox01.com"
         val previewUrls = if (movieBox) {
             document.select(
                 "video.pc-hero-bg-video, video.pc-hero-bg-video source, " +
@@ -318,6 +320,9 @@ internal object WebsiteCatalogAddons {
             }
             for (script in document.select("script:not([src])")) {
                 val config = script.data().replace("\\/", "/")
+                if (host == "www.xvideos.com") {
+                    xvideosPlayerSource.findAll(config).forEach { add(it.groupValues[1] to "") }
+                }
                 for (match in playerMediaField.findAll(config)) {
                     val candidate = match.groupValues[1]
                     add(candidate to "")

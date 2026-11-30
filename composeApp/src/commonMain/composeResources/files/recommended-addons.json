@@ -366,5 +366,7 @@
   },
   {"manifestUrl": "https://www.xvideos.com/manifest.json", "manifest": {"name": "XVideos", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.xvideos.com/"},
   {"manifestUrl": "https://www.youporn.com/manifest.json", "manifest": {"name": "YouPorn", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.youporn.com/"},
-  {"manifestUrl": "https://www.redtube.com/manifest.json", "manifest": {"name": "RedTube", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.redtube.com/"}
+  {"manifestUrl": "https://www.redtube.com/manifest.json", "manifest": {"name": "RedTube", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.redtube.com/"},
+  {"manifestUrl": "https://archive.org/details/feature_films/manifest.json", "manifest": {"name": "Internet Archive · Classic Films", "description": "Browse and search free films and play available video files in Nuvio."}, "categories": ["Films", "Catalogs", "Websites"], "websiteUrl": "https://archive.org/details/feature_films"},
+  {"manifestUrl": "https://commons.wikimedia.org/wiki/Category:Films/manifest.json", "manifest": {"name": "Wikimedia Commons · Films", "description": "Browse and search free films and play available video files in Nuvio."}, "categories": ["Films", "Catalogs", "Websites"], "websiteUrl": "https://commons.wikimedia.org/wiki/Category:Films"}
 ]

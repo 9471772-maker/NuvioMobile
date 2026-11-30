@@ -8,6 +8,18 @@ import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
     @Test
+    fun websitePlayerConfigurationSuppliesDirectMedia() {
+        val xvideos = """<script>html5player.setVideoHLS('https://cdn.example/full.m3u8');</script>"""
+        val mediaDefinition = """<script>var player = {"videoUrl":"https://cdn.example/full.mp4"};</script>"""
+        assertEquals(listOf("https://cdn.example/full.m3u8"),
+            WebsiteCatalogAddons.directWebsiteMedia(xvideos, "https://www.xvideos.com/video.example/film"))
+        for (page in listOf("https://www.youporn.com/watch/123/film/", "https://www.redtube.com/123")) {
+            assertTrue(WebsiteCatalogAddons.supportsSitePlayer(page))
+            assertEquals(listOf("https://cdn.example/full.mp4"), WebsiteCatalogAddons.directWebsiteMedia(mediaDefinition, page))
+        }
+    }
+
+    @Test
     fun websiteSearchMatchesMultipleTermsAcrossFields() {
         assertTrue(matchesWebsiteSearch("18+ KRX18", "Philippines Films (18+)", "https://krx18.com/"))
         assertTrue(matchesWebsiteSearch("2023 suki", "Suki (2023)"))
