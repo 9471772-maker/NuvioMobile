@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.ktor.http.Url
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.*
 
 internal const val currentWebsiteVideo = """
@@ -18,7 +20,7 @@ internal const val currentWebsiteVideo = """
   const previewSources = new Set(videos.filter(v => v.closest(previewSelector)).flatMap(v =>
     [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source'), source => source.src)]));
   const active = videos.find(v =>
-    !v.paused && !v.ended && !v.closest(previewSelector) && !previewSources.has(v.currentSrc) && /^https:\/\//i.test(v.currentSrc));
+    !v.paused && !v.ended && !v.mediaKeys && !v.webkitKeys && !v.closest(previewSelector) && !previewSources.has(v.currentSrc) && /^https:\/\//i.test(v.currentSrc));
   if (active) return JSON.stringify([active.currentSrc, w.location.href]);
   for (let i = 0; i < w.frames.length; i++) {
     try { const source = findVideo(w.frames[i]); if (source) return source; } catch (_) {}
@@ -27,7 +29,7 @@ internal const val currentWebsiteVideo = """
 })(window)
 """
 
-private enum class WebsiteVideoAction { Play, Download }
+private enum class WebsiteVideoAction { Play, Download, AutoPlay }
 
 @Composable
 internal fun WebsitePlayerDialog(
@@ -39,8 +41,32 @@ internal fun WebsitePlayerDialog(
     var request by remember(page) { mutableStateOf(0) }
     var pending by remember(page) { mutableStateOf<WebsiteVideoAction?>(null) }
     var message by remember(page) { mutableStateOf("") }
+    var handedOff by remember(page) { mutableStateOf(false) }
+    var autoHandoff by remember(page) { mutableStateOf(false) }
+
+    LaunchedEffect(page, autoHandoff) {
+        if (!autoHandoff) return@LaunchedEffect
+        while (isActive && !handedOff) {
+            delay(1000)
+            if (pending == null && message.isEmpty() && !handedOff) {
+                pending = WebsiteVideoAction.AutoPlay
+                request++
+            }
+        }
+    }
+
+    LaunchedEffect(request) {
+        if (pending != null) {
+            delay(5000)
+            if (pending != null) {
+                pending = null
+                autoHandoff = false
+                message = "Video detection timed out. Please try again."
+            }
+        }
+    }
     fun requestVideo(action: WebsiteVideoAction) {
-        if (pending != null) return
+        if (pending != null || handedOff) return
         pending = action
         message = ""
         request++
@@ -50,25 +76,41 @@ internal fun WebsitePlayerDialog(
             Column(Modifier.safeDrawingPadding()) {
                 Row {
                     TextButton(onClick = onClose) { Text("Close") }
+                    TextButton(onClick = {
+                        autoHandoff = !autoHandoff
+                        message = ""
+                    }) {
+                        Text(if (autoHandoff) "Auto: On" else "Auto: Off")
+                    }
                     TextButton(enabled = pending == null, onClick = { requestVideo(WebsiteVideoAction.Play) }) {
                         Text("Use Nuvio player")
                     }
                 }
                 if (message.isNotEmpty()) Text(message)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    WebsitePlayerView(page, request, Modifier.fillMaxSize()) { result ->
+                    WebsitePlayerView(page, request, Modifier.fillMaxSize()) { completedRequest, result ->
+                        if (completedRequest != request || handedOff) return@WebsitePlayerView
                         val action = pending
+                        if (action == null) return@WebsitePlayerView
                         pending = null
+                        if (action == WebsiteVideoAction.AutoPlay && !autoHandoff) return@WebsitePlayerView
                         val values = runCatching { Json.parseToJsonElement(result) as? JsonArray }.getOrNull()
                         fun value(index: Int) = (values?.getOrNull(index) as? JsonPrimitive)?.contentOrNull
                             ?.takeIf { it.startsWith("https://") && runCatching { Url(it).host.isNotBlank() }.getOrDefault(false) }
                         val media = value(0)
                         val referer = value(1)
                         if (media == null || referer == null) {
-                            message = "Start the film on the page. Nuvio needs a direct video link to play or download it."
+                            if (action == WebsiteVideoAction.Play || action == WebsiteVideoAction.Download) {
+                                message = "Start the film on the page. Nuvio needs a direct video link to play or download it."
+                            }
                         } else when (action) {
                             WebsiteVideoAction.Download -> message = onDownload(media, referer)
-                            WebsiteVideoAction.Play -> onNative(media, referer)
+                            WebsiteVideoAction.Play, WebsiteVideoAction.AutoPlay -> {
+                                if (!handedOff) {
+                                    handedOff = true
+                                    onNative(media, referer)
+                                }
+                            }
                             null -> Unit
                         }
                     }
@@ -83,4 +125,4 @@ internal fun WebsitePlayerDialog(
 }
 
 @Composable
-internal expect fun WebsitePlayerView(page: String, request: Int, modifier: Modifier, onResult: (String) -> Unit)
+internal expect fun WebsitePlayerView(page: String, request: Int, modifier: Modifier, onResult: (Int, String) -> Unit)

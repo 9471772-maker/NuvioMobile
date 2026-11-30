@@ -12,7 +12,7 @@ import platform.WebKit.WKWebViewConfiguration
 
 @OptIn(ExperimentalForeignApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-internal actual fun WebsitePlayerView(page: String, request: Int, modifier: Modifier, onResult: (String) -> Unit) {
+internal actual fun WebsitePlayerView(page: String, request: Int, modifier: Modifier, onResult: (Int, String) -> Unit) {
     val view = remember(page) {
         WKWebView(frame = CGRectZero.readValue(), configuration = WKWebViewConfiguration().apply {
             allowsInlineMediaPlayback = true
@@ -25,7 +25,7 @@ internal actual fun WebsitePlayerView(page: String, request: Int, modifier: Modi
     }
     LaunchedEffect(request) {
         if (request > 0) view.evaluateJavaScript(currentWebsiteVideo) { value, _ ->
-            onResult(value as? String ?: "")
+            onResult(request, value as? String ?: "")
         }
     }
 }
