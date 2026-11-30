@@ -53,6 +53,30 @@ object CatalogRepository {
         )
     }
 
+    internal suspend fun searchWebsite(
+        target: CatalogTarget.Addon,
+        query: String,
+        hideUnreleasedContent: Boolean,
+        forceRefresh: Boolean,
+    ): CatalogUiState = try {
+        val page = fetchCatalogPage(
+            manifestUrl = target.manifestUrl,
+            type = target.contentType,
+            catalogId = target.catalogId,
+            search = query,
+            forceRefresh = forceRefresh,
+        ).withUnreleasedFilter(hideUnreleasedContent)
+        CustomPosterUrlRepository.ensureLoaded()
+        val posterPattern = CustomPosterUrlRepository.patternForScreen(
+            com.nuvio.app.core.poster.CustomPosterScreen.HOME
+        )
+        CatalogUiState(items = dedupeCatalogItems(page.items).withCustomPosterUrls(posterPattern))
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        CatalogUiState(errorMessage = error.serverMessage() ?: error.message ?: getString(Res.string.catalog_load_failed))
+    }
+
     fun loadMore() {
         val request = activeRequest ?: return
         val current = _uiState.value

@@ -22,12 +22,23 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import com.nuvio.app.core.ui.NuvioBackButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +71,8 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
+import com.nuvio.app.features.addons.FreeFilmAddons
+import com.nuvio.app.features.addons.WebsiteCatalogAddons
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.PosterShape
@@ -82,8 +97,34 @@ fun CatalogScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by CatalogRepository.uiState.collectAsStateWithLifecycle()
+    val browseState by CatalogRepository.uiState.collectAsStateWithLifecycle()
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val searchTarget = remember(target) {
+        (target as? CatalogTarget.Addon)?.takeIf { addon ->
+            val website = addon.manifestUrl.removeSuffix("/manifest.json")
+            WebsiteCatalogAddons.manifestForSource(website) == addon.manifestUrl ||
+                FreeFilmAddons.manifestForSource(website) == addon.manifestUrl
+        }
+    }
+    var searchText by rememberSaveable(target) { mutableStateOf("") }
+    var searchQuery by rememberSaveable(target) { mutableStateOf("") }
+    var retrySearch by remember { mutableIntStateOf(0) }
+    val isSearching = searchTarget != null && searchQuery.isNotEmpty()
+    val uiState = if (searchTarget != null && isSearching) {
+        key(searchTarget, searchQuery, retrySearch, homeCatalogSettingsUiState.hideUnreleasedContent) {
+            val results by produceState(CatalogUiState(isLoading = true)) {
+                value = CatalogRepository.searchWebsite(
+                    target = searchTarget,
+                    query = searchQuery,
+                    hideUnreleasedContent = homeCatalogSettingsUiState.hideUnreleasedContent,
+                    forceRefresh = retrySearch > 0,
+                )
+            }
+            results
+        }
+    } else {
+        browseState
+    }
     val posterCardStyle = rememberPosterCardStyleUiState()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val watchedUiState by remember {
@@ -99,10 +140,11 @@ fun CatalogScreen(
             target = target,
         )
     }
-    val gridState = rememberLazyGridState(
+    val browseGridState = rememberLazyGridState(
         initialFirstVisibleItemIndex = initialScrollPosition.firstVisibleItemIndex,
         initialFirstVisibleItemScrollOffset = initialScrollPosition.firstVisibleItemScrollOffset,
     )
+    val gridState = if (isSearching) key(searchQuery) { rememberLazyGridState() } else browseGridState
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var observedOfflineState by remember { mutableStateOf(false) }
 
@@ -112,8 +154,8 @@ fun CatalogScreen(
         )
     }
 
-    LaunchedEffect(gridState, target, homeCatalogSettingsUiState.hideUnreleasedContent) {
-        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }
+    LaunchedEffect(browseGridState, target, homeCatalogSettingsUiState.hideUnreleasedContent) {
+        snapshotFlow { browseGridState.firstVisibleItemIndex to browseGridState.firstVisibleItemScrollOffset }
             .distinctUntilChanged()
             .collect { (index, offset) ->
                 CatalogRepository.saveScrollPosition(
@@ -148,10 +190,11 @@ fun CatalogScreen(
             NetworkCondition.Online -> {
                 if (!observedOfflineState) return@LaunchedEffect
                 observedOfflineState = false
-                CatalogRepository.load(
-                    target = target,
-                    force = true,
-                )
+                if (isSearching) {
+                    retrySearch++
+                } else {
+                    CatalogRepository.load(target = target, force = true)
+                }
             }
 
             NetworkCondition.Unknown,
@@ -193,13 +236,15 @@ fun CatalogScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         CatalogEmptyState(
                             errorMessage = uiState.errorMessage,
+                            isSearching = isSearching,
                             networkCondition = networkStatusUiState.condition,
                             onRetry = {
                                 NetworkStatusRepository.requestRefresh(force = true)
-                                CatalogRepository.load(
-                                    target = target,
-                                    force = true,
-                                )
+                                if (isSearching) {
+                                    retrySearch++
+                                } else {
+                                    CatalogRepository.load(target = target, force = true)
+                                }
                             },
                         )
                     }
@@ -235,6 +280,23 @@ fun CatalogScreen(
                 subtitle = subtitle,
                 modifier = Modifier.onSizeChanged { headerHeightPx = it.height },
                 onBack = onBack,
+                search = if (searchTarget != null) {
+                    {
+                        CatalogSearchField(
+                            text = searchText,
+                            onTextChange = { searchText = it },
+                            onSearch = {
+                                searchQuery = searchText.trim()
+                                retrySearch = 0
+                            },
+                            onClear = {
+                                searchText = ""
+                                searchQuery = ""
+                                retrySearch = 0
+                            },
+                        )
+                    }
+                } else null,
             )
         }
     }
@@ -246,14 +308,25 @@ private fun CatalogHeader(
     subtitle: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    search: (@Composable () -> Unit)? = null,
 ) {
     if (LocalUseNativeNavigation.current) {
-        Box(
+        Column(
             modifier = modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .height(44.dp),
-        )
+                .windowInsetsPadding(WindowInsets.statusBars),
+        ) {
+            Spacer(Modifier.height(44.dp))
+            if (search != null) {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(horizontal = 16.dp),
+                ) {
+                    search()
+                }
+            }
+        }
         return
     }
 
@@ -291,7 +364,48 @@ private fun CatalogHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (search != null) {
+            Spacer(Modifier.height(12.dp))
+            search()
+        }
     }
+}
+
+@Composable
+private fun CatalogSearchField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val submit = {
+        focusManager.clearFocus()
+        onSearch()
+    }
+    val label = stringResource(Res.string.catalog_search_placeholder)
+    OutlinedTextField(
+        value = text,
+        onValueChange = onTextChange,
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text(label) },
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { submit() }),
+        leadingIcon = {
+            IconButton(onClick = submit) {
+                Icon(Icons.Rounded.Search, contentDescription = label)
+            }
+        },
+        trailingIcon = if (text.isNotEmpty()) {
+            {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(Res.string.compose_search_clear))
+                }
+            }
+        } else null,
+    )
 }
 
 @Composable
@@ -374,6 +488,7 @@ private fun CatalogPosterTile(
 @Composable
 private fun CatalogEmptyState(
     errorMessage: String?,
+    isSearching: Boolean,
     networkCondition: NetworkCondition,
     onRetry: (() -> Unit)? = null,
 ) {
@@ -393,7 +508,9 @@ private fun CatalogEmptyState(
         title = stringResource(
             if (loadFailed) Res.string.catalog_load_failed_title else Res.string.catalog_empty_title,
         ),
-        message = errorMessage ?: stringResource(Res.string.catalog_empty_message),
+        message = errorMessage ?: stringResource(
+            if (isSearching) Res.string.catalog_search_empty else Res.string.catalog_empty_message,
+        ),
         actionLabel = if (loadFailed) stringResource(Res.string.action_retry) else null,
         onActionClick = if (loadFailed) onRetry else null,
     )
