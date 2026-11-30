@@ -56,7 +56,7 @@ internal object WebsiteCatalogAddons {
             val suffix = id.removePrefix(prefix)
             val path = if (key == "krx18") "/movies/$suffix" else suffix
             if (!itemPath.matches(path)) return null
-            return origin + path + if (key in setOf("moviebox", "badnews")) "" else "/"
+            return origin + path + if (key in setOf("moviebox", "badnews", "xvideos", "redtube")) "" else "/"
         }
     }
 
@@ -77,6 +77,12 @@ internal object WebsiteCatalogAddons {
             Regex("/(?:thai/|movies?/|videos?/)?[a-zA-Z0-9_-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
         Source("xhamster", "Xhamster · Search", "https://xhamster.com/search/new",
             Regex("/videos/[a-zA-Z0-9_-]+"), "a[href*='/videos/']"),
+        Source("xvideos", "XVideos", "https://www.xvideos.com/",
+            Regex("/video[.a-zA-Z0-9_-]+/[a-zA-Z0-9_%.-]+"), "a[href^='/video']"),
+        Source("youporn", "YouPorn", "https://www.youporn.com/",
+            Regex("/watch/[0-9]+(?:/[a-zA-Z0-9_%.-]+)?"), "a[href*='/watch/']"),
+        Source("redtube", "RedTube", "https://www.redtube.com/",
+            Regex("/[0-9]+"), "a[href]:has(img), a[href][title]"),
         Source("badnews", "Bad.news", "https://bad.news/",
             Regex("/t/[0-9]+"), "a[href*='/t/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
@@ -104,6 +110,9 @@ internal object WebsiteCatalogAddons {
             val searchPage = when (source.key) {
                 "badnews" -> "${source.origin}/search/q-${query.encodeURLParameter()}"
                 "xhamster" -> "${source.origin}/search/${query.encodeURLParameter()}"
+                "xvideos" -> "${source.origin}/?k=${query.encodeURLParameter()}"
+                "youporn" -> "${source.origin}/search/?query=${query.encodeURLParameter()}"
+                "redtube" -> "${source.origin}/?search=${query.encodeURLParameter()}"
                 "eroticmv", "jennymovies" -> "${source.origin}/?s=${query.encodeURLParameter()}"
                 else -> null
             }

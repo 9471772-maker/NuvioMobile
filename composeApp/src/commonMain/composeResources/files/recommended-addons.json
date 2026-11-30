@@ -363,5 +363,8 @@
     ],
     "nsfw": true,
     "websiteUrl": "https://bad.news/"
-  }
+  },
+  {"manifestUrl": "https://www.xvideos.com/manifest.json", "manifest": {"name": "XVideos", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.xvideos.com/"},
+  {"manifestUrl": "https://www.youporn.com/manifest.json", "manifest": {"name": "YouPorn", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.youporn.com/"},
+  {"manifestUrl": "https://www.redtube.com/manifest.json", "manifest": {"name": "RedTube", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.redtube.com/"}
 ]
