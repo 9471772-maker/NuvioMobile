@@ -364,9 +364,481 @@
     "nsfw": true,
     "websiteUrl": "https://bad.news/"
   },
-  {"manifestUrl": "https://www.xvideos.com/manifest.json", "manifest": {"name": "XVideos", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.xvideos.com/"},
-  {"manifestUrl": "https://www.youporn.com/manifest.json", "manifest": {"name": "YouPorn", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.youporn.com/"},
-  {"manifestUrl": "https://www.redtube.com/manifest.json", "manifest": {"name": "RedTube", "description": "Browse and search the website catalog."}, "categories": ["Adult (18+)", "Videos", "Catalogs", "Websites"], "nsfw": true, "websiteUrl": "https://www.redtube.com/"},
-  {"manifestUrl": "https://archive.org/details/feature_films/manifest.json", "manifest": {"name": "Internet Archive · Classic Films", "description": "Browse and search free films and play available video files in Nuvio."}, "categories": ["Films", "Catalogs", "Websites"], "websiteUrl": "https://archive.org/details/feature_films"},
-  {"manifestUrl": "https://commons.wikimedia.org/wiki/Category:Films/manifest.json", "manifest": {"name": "Wikimedia Commons · Films", "description": "Browse and search free films and play available video files in Nuvio."}, "categories": ["Films", "Catalogs", "Websites"], "websiteUrl": "https://commons.wikimedia.org/wiki/Category:Films"}
+  {
+    "manifestUrl": "https://www.xvideos.com/manifest.json",
+    "manifest": {
+      "name": "XVideos",
+      "description": "Browse and search the website catalog."
+    },
+    "categories": [
+      "Adult (18+)",
+      "Videos",
+      "Catalogs",
+      "Websites"
+    ],
+    "nsfw": true,
+    "websiteUrl": "https://www.xvideos.com/"
+  },
+  {
+    "manifestUrl": "https://www.youporn.com/manifest.json",
+    "manifest": {
+      "name": "YouPorn",
+      "description": "Browse and search the website catalog."
+    },
+    "categories": [
+      "Adult (18+)",
+      "Videos",
+      "Catalogs",
+      "Websites"
+    ],
+    "nsfw": true,
+    "websiteUrl": "https://www.youporn.com/"
+  },
+  {
+    "manifestUrl": "https://www.redtube.com/manifest.json",
+    "manifest": {
+      "name": "RedTube",
+      "description": "Browse and search the website catalog."
+    },
+    "categories": [
+      "Adult (18+)",
+      "Videos",
+      "Catalogs",
+      "Websites"
+    ],
+    "nsfw": true,
+    "websiteUrl": "https://www.redtube.com/"
+  },
+  {
+    "manifestUrl": "https://archive.org/details/feature_films/manifest.json",
+    "manifest": {
+      "name": "Internet Archive · Classic Films",
+      "description": "Browse and search free films and play available video files in Nuvio."
+    },
+    "categories": [
+      "Films",
+      "Catalogs",
+      "Websites"
+    ],
+    "websiteUrl": "https://archive.org/details/feature_films"
+  },
+  {
+    "manifestUrl": "https://commons.wikimedia.org/wiki/Category:Films/manifest.json",
+    "manifest": {
+      "name": "Wikimedia Commons · Films",
+      "description": "Browse and search free films and play available video files in Nuvio."
+    },
+    "categories": [
+      "Films",
+      "Catalogs",
+      "Websites"
+    ],
+    "websiteUrl": "https://commons.wikimedia.org/wiki/Category:Films"
+  },
+  {
+    "manifestUrl": "https://cinejoy.pk",
+    "setupUrl": "https://cinejoy.pk",
+    "openWebsite": true,
+    "websiteUrl": "https://cinejoy.pk",
+    "manifest": {
+      "name": "Cinejoy",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://bingebang.sx",
+    "setupUrl": "https://bingebang.sx",
+    "openWebsite": true,
+    "websiteUrl": "https://bingebang.sx",
+    "manifest": {
+      "name": "Bingebang",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://watched.cx/home",
+    "setupUrl": "https://watched.cx/home",
+    "openWebsite": true,
+    "websiteUrl": "https://watched.cx/home",
+    "manifest": {
+      "name": "Watched",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://allflix.org",
+    "setupUrl": "https://allflix.org",
+    "openWebsite": true,
+    "websiteUrl": "https://allflix.org",
+    "manifest": {
+      "name": "Allflix",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://daoban.lol",
+    "setupUrl": "https://daoban.lol",
+    "openWebsite": true,
+    "websiteUrl": "https://daoban.lol",
+    "manifest": {
+      "name": "Daoban",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://cineshine.org",
+    "setupUrl": "https://cineshine.org",
+    "openWebsite": true,
+    "websiteUrl": "https://cineshine.org",
+    "manifest": {
+      "name": "Cineshine",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://cinebros.net",
+    "setupUrl": "https://cinebros.net",
+    "openWebsite": true,
+    "websiteUrl": "https://cinebros.net",
+    "manifest": {
+      "name": "Cinebros",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://moviepal.cc",
+    "setupUrl": "https://moviepal.cc",
+    "openWebsite": true,
+    "websiteUrl": "https://moviepal.cc",
+    "manifest": {
+      "name": "Moviepal",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://nexa.mov",
+    "setupUrl": "https://nexa.mov",
+    "openWebsite": true,
+    "websiteUrl": "https://nexa.mov",
+    "manifest": {
+      "name": "Nexa",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://sleepy.lat",
+    "setupUrl": "https://sleepy.lat",
+    "openWebsite": true,
+    "websiteUrl": "https://sleepy.lat",
+    "manifest": {
+      "name": "Sleepy",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://reelix.ac",
+    "setupUrl": "https://reelix.ac",
+    "openWebsite": true,
+    "websiteUrl": "https://reelix.ac",
+    "manifest": {
+      "name": "Reelix",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://fprime.at",
+    "setupUrl": "https://fprime.at",
+    "openWebsite": true,
+    "websiteUrl": "https://fprime.at",
+    "manifest": {
+      "name": "Fprime",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://movieorca.bz",
+    "setupUrl": "https://movieorca.bz",
+    "openWebsite": true,
+    "websiteUrl": "https://movieorca.bz",
+    "manifest": {
+      "name": "Movieorca",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://zenox.lol",
+    "setupUrl": "https://zenox.lol",
+    "openWebsite": true,
+    "websiteUrl": "https://zenox.lol",
+    "manifest": {
+      "name": "Zenox",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://atlantic.bz",
+    "setupUrl": "https://atlantic.bz",
+    "openWebsite": true,
+    "websiteUrl": "https://atlantic.bz",
+    "manifest": {
+      "name": "Atlantic",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://vivarium.st",
+    "setupUrl": "https://vivarium.st",
+    "openWebsite": true,
+    "websiteUrl": "https://vivarium.st",
+    "manifest": {
+      "name": "Vivarium",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://novahd.cc",
+    "setupUrl": "https://novahd.cc",
+    "openWebsite": true,
+    "websiteUrl": "https://novahd.cc",
+    "manifest": {
+      "name": "Novahd",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://ghostflix.st",
+    "setupUrl": "https://ghostflix.st",
+    "openWebsite": true,
+    "websiteUrl": "https://ghostflix.st",
+    "manifest": {
+      "name": "Ghostflix",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://flystream.net",
+    "setupUrl": "https://flystream.net",
+    "openWebsite": true,
+    "websiteUrl": "https://flystream.net",
+    "manifest": {
+      "name": "Flystream",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://rivo.st",
+    "setupUrl": "https://rivo.st",
+    "openWebsite": true,
+    "websiteUrl": "https://rivo.st",
+    "manifest": {
+      "name": "Rivo",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://cinevu.icu",
+    "setupUrl": "https://cinevu.icu",
+    "openWebsite": true,
+    "websiteUrl": "https://cinevu.icu",
+    "manifest": {
+      "name": "Cinevu",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://movi47.site/home",
+    "setupUrl": "https://movi47.site/home",
+    "openWebsite": true,
+    "websiteUrl": "https://movi47.site/home",
+    "manifest": {
+      "name": "Movi47",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://framextv.pro",
+    "setupUrl": "https://framextv.pro",
+    "openWebsite": true,
+    "websiteUrl": "https://framextv.pro",
+    "manifest": {
+      "name": "Framextv",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://zetmoon.live",
+    "setupUrl": "https://zetmoon.live",
+    "openWebsite": true,
+    "websiteUrl": "https://zetmoon.live",
+    "manifest": {
+      "name": "Zetmoon",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://zxcstream.com",
+    "setupUrl": "https://zxcstream.com",
+    "openWebsite": true,
+    "websiteUrl": "https://zxcstream.com",
+    "manifest": {
+      "name": "Zxcstream",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://flixeo.tv/home",
+    "setupUrl": "https://flixeo.tv/home",
+    "openWebsite": true,
+    "websiteUrl": "https://flixeo.tv/home",
+    "manifest": {
+      "name": "Flixeo",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://redflix.ac",
+    "setupUrl": "https://redflix.ac",
+    "openWebsite": true,
+    "websiteUrl": "https://redflix.ac",
+    "manifest": {
+      "name": "Redflix",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://vexo.surf",
+    "setupUrl": "https://vexo.surf",
+    "openWebsite": true,
+    "websiteUrl": "https://vexo.surf",
+    "manifest": {
+      "name": "Vexo",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  },
+  {
+    "manifestUrl": "https://netprime.me",
+    "setupUrl": "https://netprime.me",
+    "openWebsite": true,
+    "websiteUrl": "https://netprime.me",
+    "manifest": {
+      "name": "Netprime",
+      "description": "Website link. Native catalog and playback support not verified."
+    },
+    "categories": [
+      "Websites"
+    ],
+    "nsfw": false
+  }
 ]
