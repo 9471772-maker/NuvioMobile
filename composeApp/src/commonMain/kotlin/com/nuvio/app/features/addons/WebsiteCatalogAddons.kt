@@ -476,6 +476,10 @@ internal object WebsiteCatalogAddons {
                 "data-image",
                 "data-cover",
                 "data-thumbnail",
+                "data-lazy",
+                "data-original-src",
+                "data-image-src",
+                "data-thumb",
                 "poster",
                 "src",
             )

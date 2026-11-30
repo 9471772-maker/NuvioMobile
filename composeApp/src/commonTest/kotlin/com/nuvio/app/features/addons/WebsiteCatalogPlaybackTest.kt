@@ -15,6 +15,10 @@ class WebsiteCatalogPlaybackTest {
             "data-image",
             "data-cover",
             "data-thumbnail",
+            "data-lazy",
+            "data-original-src",
+            "data-image-src",
+            "data-thumb",
         )) {
             val document = Ksoup.parse(
                 """<a href="/movie/example"><img $attribute="https://cdn.example/cover.jpg"></a>""",
