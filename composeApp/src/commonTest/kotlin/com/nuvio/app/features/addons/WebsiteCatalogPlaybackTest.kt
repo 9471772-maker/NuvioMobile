@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 
 class WebsiteCatalogPlaybackTest {
     @Test
+    fun movieBoxCoverUsesTheMatchingDetailPath() {
+        val data = """[{"detailPath":1,"cover":2},"title-a",{"url":3},"https://cdn.example/a.jpg",{"detailPath":1,"cover":999}]"""
+        assertEquals(mapOf("/detail/title-a" to "https://cdn.example/a.jpg"), WebsiteCatalogAddons.movieBoxPosters(data))
+    }
+
+    @Test
     fun movieBoxSelectsPlayerUrlAndExcludesRepeatedPreview() {
         val html = """
             <video class="pc-hero-bg-video" src="https://cdn.example/preview.mp4"></video>

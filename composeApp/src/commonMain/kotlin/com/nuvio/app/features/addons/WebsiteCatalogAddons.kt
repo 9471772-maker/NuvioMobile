@@ -114,6 +114,12 @@ internal object WebsiteCatalogAddons {
                             put("id", id)
                             put("type", "movie")
                             put("name", title)
+                            if (source.key == "moviebox") {
+                                val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
+                                val poster = movieBoxPosters(payload)[Url(itemUrl).encodedPath.trimEnd('/')]
+                                    ?: document.selectFirst("meta[property=og:image]")?.absUrl("content")
+                                poster?.takeIf { it.startsWith("https://") }?.let { put("poster", it) }
+                            }
                         })
                     }.toString()
                 } else {
@@ -370,15 +376,35 @@ internal object WebsiteCatalogAddons {
         put("behaviorHints", buildJsonObject { put("adult", source.adult) })
     }.toString()
 
+    internal fun movieBoxPosters(payload: String): Map<String, String> {
+        val table = runCatching { Json.parseToJsonElement(payload) as? JsonArray }.getOrNull() ?: return emptyMap()
+        fun resolve(record: JsonObject, key: String): JsonElement? =
+            record.text(key)?.toIntOrNull()?.let(table::getOrNull)
+
+        return buildMap {
+            for (record in table) {
+                if (record !is JsonObject) continue
+                val slug = (resolve(record, "detailPath") as? JsonPrimitive)?.contentOrNull ?: continue
+                val cover = resolve(record, "cover") as? JsonObject ?: continue
+                val url = (resolve(cover, "url") as? JsonPrimitive)?.contentOrNull ?: continue
+                if (url.startsWith("https://")) put("/detail/$slug", url)
+            }
+        }
+    }
+
     private fun catalog(source: Source, html: String, query: String? = null, page: String = source.url): String {
         val document = Ksoup.parse(html, page)
-        val posters = document.select("a[href]").mapNotNull { anchor ->
+        val cardPosters = document.select("a[href]").mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val image = anchor.selectFirst("img") ?: return@mapNotNull null
             val poster = sequenceOf("data-src", "data-lazy-src", "src")
                 .map(image::absUrl).firstOrNull { it.startsWith("https://") } ?: return@mapNotNull null
             path to poster
         }.toMap()
+        val posters = if (source.key == "moviebox") {
+            val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
+            movieBoxPosters(payload) + cardPosters
+        } else cardPosters
         val items = document.select(source.selector).mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val title = sequenceOf(anchor.attr("title"), anchor.text(), anchor.selectFirst("img")?.attr("alt").orEmpty())
