@@ -1,9 +1,32 @@
 package com.nuvio.app.features.addons
 
+import com.fleeksoft.ksoup.Ksoup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WebsiteCatalogPlaybackTest {
+    @Test
+    fun websiteCardUsesTheLazyCoverInsteadOfThePlaceholder() {
+        val document = Ksoup.parse(
+            """<a href="/movies/example"><img src="/images/lightbox-blank.gif" data-echo="//cdn.example/cover.jpg"></a>""",
+            "https://krx18.com/",
+        )
+        assertEquals("https://cdn.example/cover.jpg", WebsiteCatalogAddons.cardPoster(document))
+    }
+
+    @Test
+    fun websiteDetailUsesPostPreviewAndIgnoresUnrelatedImages() {
+        val document = Ksoup.parse(
+            """<meta property="og:image" content="//pbs.twimg.com/example.jpg"><img src="/avatar.jpg">""",
+            "https://bad.news/t/123",
+        )
+        assertEquals("https://pbs.twimg.com/example.jpg", WebsiteCatalogAddons.detailPoster(document))
+        assertEquals(null, WebsiteCatalogAddons.cardPoster(Ksoup.parse(
+            """<img src="/images/lightbox-blank.gif" data-echo="https://cdn.example">""",
+            "https://bad.news/",
+        )))
+    }
+
     @Test
     fun movieBoxCoverUsesTheMatchingDetailPath() {
         val data = """[{"detailPath":1,"cover":2},"title-a",{"url":3},"https://cdn.example/a.jpg",{"detailPath":1,"cover":999}]"""

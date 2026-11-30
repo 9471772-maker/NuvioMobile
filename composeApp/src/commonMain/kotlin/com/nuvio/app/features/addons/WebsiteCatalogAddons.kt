@@ -6,6 +6,14 @@ import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.decodeURLPart
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -89,15 +97,16 @@ internal object WebsiteCatalogAddons {
                 "eroticmv", "jennymovies" -> "${source.origin}/?s=${query.encodeURLParameter()}"
                 else -> source.url
             }
-            return catalog(source, fetchAddonHttpText(searchPage, forceRefresh), query, searchPage)
+            return catalog(source, fetchAddonHttpText(searchPage, forceRefresh), query, searchPage, forceRefresh)
         }
         return when (resource) {
             "manifest.json" -> manifest(source)
             "catalog/movie/${source.catalogId}.json" ->
                 if (source.key == "eporner") {
-                    epornerCatalog(source, forceRefresh) ?: catalog(source, fetchAddonHttpText(source.url, forceRefresh))
+                    epornerCatalog(source, forceRefresh)
+                        ?: catalog(source, fetchAddonHttpText(source.url, forceRefresh), forceRefresh = forceRefresh)
                 } else {
-                    catalog(source, fetchAddonHttpText(source.url, forceRefresh))
+                    catalog(source, fetchAddonHttpText(source.url, forceRefresh), forceRefresh = forceRefresh)
                 }
             else -> {
                 val (kind, encodedId) = itemResource.matchEntire(resource)?.destructured ?: return null
@@ -114,12 +123,16 @@ internal object WebsiteCatalogAddons {
                             put("id", id)
                             put("type", "movie")
                             put("name", title)
-                            if (source.key == "moviebox") {
-                                val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
-                                val poster = movieBoxPosters(payload)[Url(itemUrl).encodedPath.trimEnd('/')]
-                                    ?: document.selectFirst("meta[property=og:image]")?.absUrl("content")
-                                poster?.takeIf { it.startsWith("https://") }?.let { put("poster", it) }
+                            val poster = when (source.key) {
+                                "moviebox" -> {
+                                    val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
+                                    movieBoxPosters(payload)[Url(itemUrl).encodedPath.trimEnd('/')]
+                                        ?: detailPoster(document)
+                                }
+                                "krx18", "badnews" -> detailPoster(document)
+                                else -> null
                             }
+                            poster?.let { put("poster", it) }
                         })
                     }.toString()
                 } else {
@@ -392,32 +405,85 @@ internal object WebsiteCatalogAddons {
         }
     }
 
-    private fun catalog(source: Source, html: String, query: String? = null, page: String = source.url): String {
+    internal fun detailPoster(document: Element): String? =
+        document.select(
+            "meta[property=og:image:secure_url], meta[property=og:image], meta[name=twitter:image], " +
+                "meta[property=twitter:image], link[rel=image_src], video[poster]",
+        )
+            .firstNotNullOfOrNull { element ->
+                imageUrl(element, "content") ?: imageUrl(element, "href") ?: imageUrl(element, "poster")
+            }
+
+    internal fun cardPoster(card: Element): String? =
+        card.select("img, video[poster]").firstNotNullOfOrNull { image ->
+            sequenceOf("data-src", "data-lazy-src", "data-original", "data-echo", "poster", "src")
+                .firstNotNullOfOrNull { imageUrl(image, it) }
+        }
+
+    private fun imageUrl(element: Element, attribute: String): String? {
+        val candidate = element.absUrl(attribute)
+        if (!candidate.startsWith("https://")) return null
+        val path = runCatching { Url(candidate).encodedPath }.getOrNull() ?: return null
+        return candidate.takeIf { path.length > 1 && !path.endsWith("/lightbox-blank.gif") }
+    }
+
+    private suspend fun catalog(
+        source: Source,
+        html: String,
+        query: String? = null,
+        page: String = source.url,
+        forceRefresh: Boolean = false,
+    ): String {
         val document = Ksoup.parse(html, page)
         val cardPosters = document.select("a[href]").mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
-            val image = anchor.selectFirst("img") ?: return@mapNotNull null
-            val poster = sequenceOf("data-src", "data-lazy-src", "src")
-                .map(image::absUrl).firstOrNull { it.startsWith("https://") } ?: return@mapNotNull null
+            val poster = cardPoster(anchor) ?: return@mapNotNull null
             path to poster
         }.toMap()
-        val posters = if (source.key == "moviebox") {
+        val posters = cardPosters.toMutableMap()
+        if (source.key == "moviebox") {
             val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
-            movieBoxPosters(payload) + cardPosters
-        } else cardPosters
+            posters.putAll(movieBoxPosters(payload))
+        }
         val items = document.select(source.selector).mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val title = sequenceOf(anchor.attr("title"), anchor.text(), anchor.selectFirst("img")?.attr("alt").orEmpty())
                 .map { it.trim().removePrefix("go to ").removeSuffix(" detail page").replace(durationPrefix, "").trim() }
                 .firstOrNull { it.isNotBlank() && !counterOnly.matches(it) } ?: return@mapNotNull null
             path to title
-        }.distinctBy { it.first }
+        }.distinctBy { it.first }.filter { (_, title) ->
+            query == null || page != source.url || title.contains(query, ignoreCase = true)
+        }
         check(query != null || items.isNotEmpty()) { "The website did not return a recognizable catalog." }
+
+        if (source.key == "krx18" || source.key == "badnews") {
+            val missingPaths = items.map { it.first }.filterNot(posters::containsKey)
+            val requestSlots = Semaphore(8)
+            val posterLock = Mutex()
+            coroutineScope {
+                withTimeoutOrNull(8_000) {
+                    missingPaths.map { path ->
+                        async {
+                            val itemUrl = source.itemUrl(source.itemId(path)) ?: return@async
+                            requestSlots.withPermit {
+                                val poster = try {
+                                    detailPoster(Ksoup.parse(fetchAddonHttpText(itemUrl, forceRefresh), itemUrl))
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                if (poster != null) posterLock.withLock { posters[path] = poster }
+                            }
+                        }
+                    }.awaitAll()
+                }
+            }
+        }
 
         return buildJsonObject {
             put("metas", buildJsonArray {
                 for ((path, title) in items) {
-                    if (query != null && page == source.url && !title.contains(query, ignoreCase = true)) continue
                     addJsonObject {
                         put("id", source.itemId(path))
                         put("type", "movie")
