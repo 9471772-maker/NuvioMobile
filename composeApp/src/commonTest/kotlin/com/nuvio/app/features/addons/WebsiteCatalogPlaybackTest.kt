@@ -3,8 +3,17 @@ package com.nuvio.app.features.addons
 import com.fleeksoft.ksoup.Ksoup
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
+    @Test
+    fun eroticMvFilmCanOpenInNuvioWebsitePlayer() {
+        assertTrue(WebsiteCatalogAddons.supportsSitePlayer("https://eroticmv.com/suki-2023/"))
+        assertFalse(WebsiteCatalogAddons.supportsSitePlayer("https://eroticmv.com/category/country/philippines/"))
+        assertFalse(WebsiteCatalogAddons.supportsSitePlayer("https://eroticmv.com.example/suki-2023/"))
+    }
+
     @Test
     fun websiteCardUsesTheLazyCoverInsteadOfThePlaceholder() {
         val document = Ksoup.parse(

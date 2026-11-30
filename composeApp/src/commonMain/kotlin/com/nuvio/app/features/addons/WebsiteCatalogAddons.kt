@@ -145,7 +145,7 @@ internal object WebsiteCatalogAddons {
     internal const val sitePlayerName = "Play website video inside Nuvio"
 
     internal fun supportsSitePlayer(url: String): Boolean =
-        sources.any { it.key in setOf("moviebox", "krx18", "pinayjuicy", "jennymovies") &&
+        sources.any { it.key in setOf("moviebox", "krx18", "pinayjuicy", "jennymovies", "eroticmv") &&
             url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
 
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
