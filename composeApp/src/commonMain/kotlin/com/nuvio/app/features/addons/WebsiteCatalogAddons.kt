@@ -75,11 +75,11 @@ internal object WebsiteCatalogAddons {
         Source("eroticmv", "EroticMV · Philippines", "https://eroticmv.com/category/country/philippines/",
             Regex("/(?:movies?/|videos?/)?[a-zA-Z0-9_-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
         Source("jennymovies", "JennyMovies · Thai", "https://www.jennymovies.com/thai/",
-            Regex("/(?:thai/|movies?/|videos?/)?[a-zA-Z0-9_-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
+            Regex("/(?:thai/)?(?:movies?/|videos?/)?[a-zA-Z0-9_%.-]+"), "article a[href], h2 a[href], h3 a[href], a[href]:has(img)"),
         Source("xhamster", "Xhamster · Search", "https://xhamster.com/search/new",
             Regex("/videos/[a-zA-Z0-9_-]+"), "a[href*='/videos/']"),
         Source("xvideos", "XVideos", "https://www.xvideos.com/",
-            Regex("/video[.a-zA-Z0-9_-]+/[a-zA-Z0-9_%.-]+"), "a[href^='/video']"),
+            Regex("/video(?:[.a-zA-Z0-9_-]+|/[a-zA-Z0-9_-]+)(?:/[a-zA-Z0-9_%.-]+)?"), "a[href*='/video']"),
         Source("youporn", "YouPorn", "https://www.youporn.com/",
             Regex("/watch/[0-9]+(?:/[a-zA-Z0-9_%.-]+)?"), "a[href*='/watch/']"),
         Source("redtube", "RedTube", "https://www.redtube.com/",
@@ -131,7 +131,7 @@ internal object WebsiteCatalogAddons {
             }
             if (searchPage != null) {
                 val results = try {
-                    catalog(source, fetchAddonHttpText(searchPage, forceRefresh), query, searchPage, forceRefresh)
+                    catalog(source, fetchWebsiteCatalogHtml(source, searchPage, forceRefresh), query, searchPage, forceRefresh)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {
@@ -139,16 +139,16 @@ internal object WebsiteCatalogAddons {
                 }
                 if (results != emptyCatalog) return results
             }
-            return catalog(source, fetchAddonHttpText(source.url, forceRefresh), query, forceRefresh = forceRefresh)
+            return catalog(source, fetchWebsiteCatalogHtml(source, source.url, forceRefresh), query, forceRefresh = forceRefresh)
         }
         return when (resource) {
             "manifest.json" -> manifest(source)
             "catalog/movie/${source.catalogId}.json" ->
                 if (source.key == "eporner") {
                     epornerCatalog(source, forceRefresh)
-                        ?: catalog(source, fetchAddonHttpText(source.url, forceRefresh), forceRefresh = forceRefresh)
+                        ?: catalog(source, fetchWebsiteCatalogHtml(source, source.url, forceRefresh), forceRefresh = forceRefresh)
                 } else {
-                    catalog(source, fetchAddonHttpText(source.url, forceRefresh), forceRefresh = forceRefresh)
+                    catalog(source, fetchWebsiteCatalogHtml(source, source.url, forceRefresh), forceRefresh = forceRefresh)
                 }
             else -> {
                 val (kind, encodedId) = itemResource.matchEntire(resource)?.destructured ?: return null
@@ -477,6 +477,26 @@ internal object WebsiteCatalogAddons {
         if (!candidate.startsWith("https://")) return null
         val path = runCatching { Url(candidate).encodedPath }.getOrNull() ?: return null
         return candidate.takeIf { path.length > 1 && !path.endsWith("/lightbox-blank.gif") }
+    }
+
+    private suspend fun fetchWebsiteCatalogHtml(source: Source, page: String, forceRefresh: Boolean): String {
+        if (source.key !in setOf("youporn", "redtube", "jennymovies", "xvideos")) {
+            return fetchAddonHttpText(page, forceRefresh)
+        }
+        val response = withTimeoutOrNull(15_000) {
+            httpRequestRaw(
+                method = "GET",
+                url = page,
+                headers = buildMap {
+                    put("Accept", "text/html, application/xhtml+xml")
+                    if (forceRefresh) put("Cache-Control", "no-cache")
+                },
+                body = "",
+                maxResponseBodyBytes = 4 * 1024 * 1024,
+            )
+        } ?: error("${source.name} did not respond in time.")
+        check(response.status in 200..299) { "${source.name} returned HTTP ${response.status}." }
+        return response.body
     }
 
     private suspend fun catalog(
