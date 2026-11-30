@@ -43,6 +43,7 @@ internal object WebsiteCatalogAddons {
     ) {
         val base = url.trimEnd('/') + "/"
         val host = Url(url).host
+        val path = Url(base).encodedPath
         val origin = "https://$host"
         val prefix = "$key:"
         val catalogId = if (key == "krx18") "philippines-18" else "website"
@@ -82,7 +83,7 @@ internal object WebsiteCatalogAddons {
         Source("youporn", "YouPorn", "https://www.youporn.com/",
             Regex("/watch/[0-9]+(?:/[a-zA-Z0-9_%.-]+)?"), "a[href*='/watch/']"),
         Source("redtube", "RedTube", "https://www.redtube.com/",
-            Regex("/[0-9]+"), "a[href]:has(img), a[href][title]"),
+            Regex("/[0-9]+"), "a[href]"),
         Source("badnews", "Bad.news", "https://bad.news/",
             Regex("/t/[0-9]+"), "a[href*='/t/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
@@ -95,12 +96,23 @@ internal object WebsiteCatalogAddons {
     private val xvideosPlayerSource = Regex("""\bhtml5player\.setVideo(?:HLS|Url(?:High|Low))\s*\(\s*["'](https://[^"'\s\\]+)["']""")
     private val counterOnly = Regex("[\\d\\s.,:%]+")
 
-    fun manifestForSource(url: String): String? =
-        sources.firstOrNull { it.base.trimEnd('/') == url }?.let { "${it.base}manifest.json" }
+    fun manifestForSource(url: String): String? {
+        val parsed = runCatching { Url(url) }.getOrNull() ?: return null
+        return sources.firstOrNull { source ->
+            sameWebsiteHost(parsed.host, source.host) &&
+                (parsed.encodedPath.trimEnd('/') == source.path.trimEnd('/') ||
+                    (source.key == "xhamster" && parsed.encodedPath.trimEnd('/').isEmpty()))
+        }?.let { "${it.base}manifest.json" }
+    }
 
     suspend fun response(url: String, forceRefresh: Boolean): String? {
-        val source = sources.firstOrNull { url.startsWith(it.base) } ?: return null
-        val resource = url.removePrefix(source.base)
+        val parsed = runCatching { Url(url) }.getOrNull() ?: return null
+        val source = sources.firstOrNull { sameWebsiteHost(parsed.host, it.host) } ?: return null
+        val resource = when {
+            parsed.encodedPath.startsWith(source.path) -> parsed.encodedPath.removePrefix(source.path)
+            source.key == "xhamster" -> parsed.encodedPath.removePrefix("/")
+            else -> return null
+        }
         val searchPrefix = "catalog/movie/${source.catalogId}/search="
         if (resource.startsWith(searchPrefix) && resource.endsWith(".json")) {
             val query = resource.removePrefix(searchPrefix).removeSuffix(".json").decodeURLPart().trim()
@@ -487,7 +499,12 @@ internal object WebsiteCatalogAddons {
         }
         val items = document.select(source.selector).mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
-            val title = sequenceOf(anchor.attr("title"), anchor.text(), anchor.selectFirst("img")?.attr("alt").orEmpty())
+            val title = sequenceOf(
+                anchor.attr("title"),
+                anchor.attr("aria-label"),
+                anchor.text(),
+                anchor.selectFirst("img")?.attr("alt").orEmpty(),
+            )
                 .map { it.trim().removePrefix("go to ").removeSuffix(" detail page").replace(durationPrefix, "").trim() }
                 .firstOrNull { it.isNotBlank() && !counterOnly.matches(it) } ?: return@mapNotNull null
             path to title
@@ -537,7 +554,10 @@ internal object WebsiteCatalogAddons {
 
     private fun itemPath(source: Source, anchor: Element): String? {
         val url = runCatching { Url(anchor.absUrl("href")) }.getOrNull() ?: return null
-        if (!url.host.equals(source.host, ignoreCase = true)) return null
+        if (!sameWebsiteHost(url.host, source.host)) return null
         return url.encodedPath.trimEnd('/').takeIf(source.itemPath::matches)
     }
+
+    private fun sameWebsiteHost(left: String, right: String): Boolean =
+        left.lowercase().removePrefix("www.") == right.lowercase().removePrefix("www.")
 }

@@ -5,6 +5,7 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.catalog.fetchCatalogPage
+import com.nuvio.app.features.catalog.isWebsiteCatalog
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.reapplyCustomPosterUrls
 import com.nuvio.app.core.poster.withCustomPosterUrls
@@ -98,7 +99,9 @@ object HomeRepository {
                         settingsSnapshot.preferences[definition.key]?.heroSourceEnabled != false
                 }
                 .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
-            val pending = prioritizedRequests.filter { force || it.cacheKey !in loadedSections }
+            val pending = prioritizedRequests.filter { definition ->
+                force || loadedSections[definition.cacheKey]?.items.isNullOrEmpty()
+            }
             val unresolvedHeroKeys = pending
                 .map(HomeCatalogDefinition::cacheKey)
                 .filterTo(mutableSetOf(), heroSourceKeys::contains)
@@ -129,7 +132,18 @@ object HomeRepository {
 
                 unresolvedHeroKeys.remove(definition.cacheKey)
                 result.onSuccess { section -> loadedSections[definition.cacheKey] = section }
-                if (firstErrorMessage == null) firstErrorMessage = result.exceptionOrNull()?.message
+                result.onFailure { error ->
+                    if (firstErrorMessage == null) firstErrorMessage = error.message
+                    if (loadedSections[definition.cacheKey]?.items.isNullOrEmpty()) {
+                        val target = definition.addonTarget()
+                        if (target.isWebsiteCatalog()) {
+                            loadedSections[definition.cacheKey] = definition.addonSection(
+                                target = target,
+                                loadError = error.message,
+                            )
+                        }
+                    }
+                }
                 cachedSections = loadedSections.toMap()
                 lastErrorMessage = firstErrorMessage
                 publishCurrentState(
@@ -210,7 +224,7 @@ object HomeRepository {
                     ?.withPosterOverlay()
                     ?.withReleaseFilter()
                     ?: return@mapNotNull null
-                if (section.items.isEmpty()) return@mapNotNull null
+                if (section.items.isEmpty() && !section.target.isWebsiteCatalog()) return@mapNotNull null
                 val customTitle = preference?.customTitle.orEmpty()
                 section.copy(
                     title = customTitle.ifBlank { definition.titleFor(snapshot.showCatalogType) },
@@ -272,42 +286,39 @@ object HomeRepository {
         } else {
             page.items
         }
-        if (items.isEmpty()) {
-            return HomeCatalogSection(
-                key = key,
-                title = defaultTitle,
-                subtitle = addonName,
-                addonName = addonName,
-                target = CatalogTarget.Addon(
-                    manifestUrl = manifestUrl,
-                    contentType = type,
-                    catalogId = catalogId,
-                    genre = genre,
-                    supportsPagination = supportsPagination,
-                ),
-                items = emptyList(),
-                availableItemCount = 0,
-                hasMore = false,
-            )
-        }
-
-        return HomeCatalogSection(
-            key = key,
-            title = defaultTitle,
-            subtitle = addonName,
-            addonName = addonName,
-            target = CatalogTarget.Addon(
-                manifestUrl = manifestUrl,
-                contentType = type,
-                catalogId = catalogId,
-                genre = genre,
-                supportsPagination = supportsPagination,
-            ),
+        return addonSection(
+            target = addonTarget(),
             items = items,
             availableItemCount = page.rawItemCount,
             hasMore = supportsPagination && page.nextSkip != null,
         )
     }
+
+    private fun HomeCatalogDefinition.addonTarget() = CatalogTarget.Addon(
+        manifestUrl = manifestUrl,
+        contentType = type,
+        catalogId = catalogId,
+        genre = genre,
+        supportsPagination = supportsPagination,
+    )
+
+    private fun HomeCatalogDefinition.addonSection(
+        target: CatalogTarget.Addon,
+        items: List<MetaPreview> = emptyList(),
+        availableItemCount: Int = items.size,
+        hasMore: Boolean = false,
+        loadError: String? = null,
+    ) = HomeCatalogSection(
+        key = key,
+        title = defaultTitle,
+        subtitle = addonName,
+        addonName = addonName,
+        target = target,
+        items = items,
+        availableItemCount = availableItemCount,
+        hasMore = hasMore,
+        loadError = loadError,
+    )
 
     private suspend fun HomeCatalogDefinition.toServerSection(connectionId: String): HomeCatalogSection {
         val target = CatalogTarget.Server(connectionId, catalogId, type)

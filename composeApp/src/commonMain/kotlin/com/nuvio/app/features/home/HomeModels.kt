@@ -2,6 +2,7 @@ package com.nuvio.app.features.home
 
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.catalog.isWebsiteCatalog
 import com.nuvio.app.features.details.MetaExternalRating
 
 data class MetaPreview(
@@ -46,10 +47,11 @@ data class HomeCatalogSection(
     val items: List<MetaPreview>,
     val availableItemCount: Int = items.size,
     val hasMore: Boolean = false,
+    val loadError: String? = null,
 )
 
 fun HomeCatalogSection.canOpenCatalog(previewLimit: Int): Boolean =
-    availableItemCount > previewLimit || hasMore
+    availableItemCount > previewLimit || hasMore || target.isWebsiteCatalog()
 
 data class HomeUiState(
     val isLoading: Boolean = false,

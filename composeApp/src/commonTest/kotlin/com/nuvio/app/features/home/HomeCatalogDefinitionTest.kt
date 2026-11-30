@@ -3,6 +3,7 @@ package com.nuvio.app.features.home
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
+import com.nuvio.app.features.catalog.CatalogTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -20,6 +21,19 @@ class HomeCatalogDefinitionTest {
         supportsPagination = true,
         descriptorSignature = "signature",
     )
+
+    @Test
+    fun `website catalog can open its search with an empty preview`() {
+        val section = HomeCatalogSection(
+            key = "xhamster",
+            title = "xHamster",
+            subtitle = "xHamster",
+            addonName = "xHamster",
+            target = CatalogTarget.Addon("https://www.xhamster.com/search/new/manifest.json", "movie", "website"),
+            items = emptyList(),
+        )
+        assertTrue(section.canOpenCatalog(previewLimit = 10))
+    }
 
     @Test
     fun `shows the type suffix by default`() {

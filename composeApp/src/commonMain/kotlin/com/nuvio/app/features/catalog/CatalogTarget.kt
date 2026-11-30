@@ -1,5 +1,8 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.features.addons.FreeFilmAddons
+import com.nuvio.app.features.addons.WebsiteCatalogAddons
+import com.nuvio.app.features.addons.addonTransportBaseUrl
 import com.nuvio.app.features.library.LibrarySortOption
 import kotlinx.serialization.Serializable
 
@@ -39,6 +42,13 @@ sealed interface CatalogTarget {
         override val contentType: String,
         override val supportsPagination: Boolean = false,
     ) : CatalogTarget
+}
+
+internal fun CatalogTarget.isWebsiteCatalog(): Boolean {
+    val addon = this as? CatalogTarget.Addon ?: return false
+    val website = addonTransportBaseUrl(addon.manifestUrl)
+    return WebsiteCatalogAddons.manifestForSource(website) != null ||
+        FreeFilmAddons.manifestForSource(website) != null
 }
 
 @Serializable

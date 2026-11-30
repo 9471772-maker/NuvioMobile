@@ -71,8 +71,6 @@ import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
-import com.nuvio.app.features.addons.FreeFilmAddons
-import com.nuvio.app.features.addons.WebsiteCatalogAddons
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.PosterShape
@@ -100,11 +98,7 @@ fun CatalogScreen(
     val browseState by CatalogRepository.uiState.collectAsStateWithLifecycle()
     val homeCatalogSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
     val searchTarget = remember(target) {
-        (target as? CatalogTarget.Addon)?.takeIf { addon ->
-            val website = addon.manifestUrl.removeSuffix("/manifest.json")
-            WebsiteCatalogAddons.manifestForSource(website) == addon.manifestUrl ||
-                FreeFilmAddons.manifestForSource(website) == addon.manifestUrl
-        }
+        (target as? CatalogTarget.Addon)?.takeIf { it.isWebsiteCatalog() }
     }
     var searchText by rememberSaveable(target) { mutableStateOf("") }
     var searchQuery by rememberSaveable(target) { mutableStateOf("") }
