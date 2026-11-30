@@ -23,6 +23,7 @@ data class HomeCatalogDefinition(
     val supportsPagination: Boolean,
     val descriptorSignature: String,
     val serverConnectionId: String? = null,
+    val genre: String? = null,
 ) {
     val cacheKey: String
         get() = "$key|$descriptorSignature"
@@ -35,40 +36,63 @@ fun buildAddonCatalogRefreshSignature(addons: List<ManagedAddon>): List<String> 
     addons.enabledAddons().map { addon ->
         val signature = CatalogDescriptorSignature()
         signature.addAddon(addon)
-        addon.manifest?.let { manifest ->
+        val manifest = addon.manifest
+        if (manifest == null) {
+            signature.add(addon.isRefreshing)
+            signature.add(addon.errorMessage)
+        } else {
             signature.addManifest(manifest)
             manifest.catalogs.forEach(signature::addCatalog)
         }
         signature.value()
-    }.sorted()
+    }
 
-fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDefinition> =
-    addons.enabledAddons().mapNotNull { addon ->
-        val manifest = addon.manifest ?: return@mapNotNull null
-        addon to manifest
-    }.flatMap { (addon, manifest) ->
-        manifest.catalogs
-            .filter { catalog -> catalog.extra.none { it.isRequired } }
-            .map { catalog ->
-                HomeCatalogDefinition(
-                    key = "${manifest.id}:${catalog.type}:${catalog.id}",
-                    defaultTitle = runBlocking {
-                        getString(
-                            Res.string.home_catalog_default_title,
-                            catalog.name,
-                            localizedMediaTypeLabel(catalog.type),
-                        )
-                    },
-                    catalogName = catalog.name,
-                    addonName = addon.displayTitle,
-                    manifestUrl = addon.manifestUrl,
-                    type = catalog.type,
-                    catalogId = catalog.id,
-                    supportsPagination = catalog.supportsPagination(),
-                    descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
-                )
+fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDefinition> {
+    val seenCatalogKeys = mutableSetOf<String>()
+    return addons.enabledAddons()
+        .mapNotNull { addon ->
+            val manifest = addon.manifest ?: return@mapNotNull null
+            addon to manifest
+        }
+        .flatMap { (addon, manifest) ->
+            manifest.catalogs
+                .mapNotNull { catalog ->
+                    val required = catalog.extra.filter { it.isRequired }
+                    val genre = required.singleOrNull()
+                        ?.takeIf { it.name == "genre" }
+                        ?.options?.firstOrNull { it.isNotBlank() }
+                    if (required.isNotEmpty() && genre == null) return@mapNotNull null
+
+                    HomeCatalogDefinition(
+                        key = "${manifest.id}:${catalog.type}:${catalog.id}",
+                        defaultTitle = runBlocking {
+                            getString(
+                                Res.string.home_catalog_default_title,
+                                catalog.name,
+                                localizedMediaTypeLabel(catalog.type),
+                            )
+                        },
+                        catalogName = catalog.name,
+                        addonName = addon.displayTitle,
+                        manifestUrl = addon.manifestUrl,
+                        type = catalog.type,
+                        catalogId = catalog.id,
+                        supportsPagination = catalog.supportsPagination(),
+                        descriptorSignature = buildHomeCatalogDescriptorSignature(addon, manifest, catalog),
+                        genre = genre,
+                    )
+                }
+        }
+        .distinctBy { it.key to it.manifestUrl }
+        .map { definition ->
+            if (seenCatalogKeys.add(definition.key)) {
+                definition
+            } else {
+                val instanceId = CatalogDescriptorSignature().apply { add(definition.manifestUrl) }.value()
+                definition.copy(key = "${definition.key}:instance:$instanceId")
             }
-    }.distinctBy(HomeCatalogDefinition::key) + ServerCatalog.homeDefinitions()
+        } + ServerCatalog.homeDefinitions()
+}
 
 private fun buildHomeCatalogDescriptorSignature(
     addon: ManagedAddon,
@@ -102,8 +126,6 @@ private class CatalogDescriptorSignature {
     fun addAddon(addon: ManagedAddon) {
         add(addon.userSetName)
         add(addon.enabled)
-        add(addon.isRefreshing)
-        add(addon.errorMessage)
         add(addon.manifestUrl)
     }
 

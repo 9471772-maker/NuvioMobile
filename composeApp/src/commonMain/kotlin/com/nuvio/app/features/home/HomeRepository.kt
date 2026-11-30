@@ -23,10 +23,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.random.Random
@@ -79,7 +81,8 @@ object HomeRepository {
         }
 
         activeJob?.cancel()
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        lastErrorMessage = null
+        publishCurrentState(isLoading = true, requestKey = requestKey)
         activeJob = scope.launch {
             val settingsSnapshot = HomeCatalogSettingsRepository.snapshot()
             val prioritizedRequests = prioritizeDefinitions(
@@ -95,56 +98,50 @@ object HomeRepository {
                         settingsSnapshot.preferences[definition.key]?.heroSourceEnabled != false
                 }
                 .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
-            val attemptedKeys = mutableSetOf<String>()
-            var heroSourcesPublished = false
+            val pending = prioritizedRequests.filter { force || it.cacheKey !in loadedSections }
+            val unresolvedHeroKeys = pending
+                .map(HomeCatalogDefinition::cacheKey)
+                .filterTo(mutableSetOf(), heroSourceKeys::contains)
+            val work = Channel<HomeCatalogDefinition>(Channel.UNLIMITED)
+            pending.forEach { work.trySend(it) }
+            work.close()
+            val results = Channel<Pair<HomeCatalogDefinition, Result<HomeCatalogSection>>>(Channel.UNLIMITED)
             var firstErrorMessage: String? = null
-            var batchIndex = 0
 
-            prioritizedRequests.chunked(HOME_CATALOG_FETCH_BATCH_SIZE).forEach { batch ->
-                if (activeRequestKey != requestKey) return@launch
-                val results = batch.map { request ->
-                    async {
-                        request to runCatching {
-                            request.toSection(forceRefresh = force)
+            repeat(minOf(pending.size, HOME_CATALOG_FETCH_CONCURRENCY)) {
+                launch {
+                    for (definition in work) {
+                        val result = try {
+                            Result.success(definition.toSection(forceRefresh = force))
+                        } catch (error: Exception) {
+                            currentCoroutineContext().ensureActive()
+                            Result.failure(error)
                         }
-                    }
-                }.awaitAll()
-
-                if (activeRequestKey != requestKey) return@launch
-
-                results.mapNotNull { (request, result) ->
-                    result.getOrNull()?.let { section -> request.cacheKey to section }
-                }.forEach { (cacheKey, section) ->
-                    loadedSections[cacheKey] = section
-                }
-                if (firstErrorMessage == null) {
-                    firstErrorMessage = results.firstNotNullOfOrNull { (_, result) ->
-                        result.exceptionOrNull()?.message
+                        results.send(definition to result)
                     }
                 }
-                batch.mapTo(attemptedKeys, HomeCatalogDefinition::cacheKey)
-                val heroSourcesResolved = attemptedKeys.containsAll(heroSourceKeys)
-                cachedSections = loadedSections.toMap()
-                lastErrorMessage = firstErrorMessage
-                if (
-                    batchIndex == 0 ||
-                    (batchIndex + 1) % HOME_CATALOG_PUBLISH_INTERVAL == 0 ||
-                    (heroSourcesResolved && !heroSourcesPublished)
-                ) {
-                    publishCurrentState(
-                        isLoading = true,
-                        requestKey = requestKey,
-                        heroSourcesResolved = heroSourcesResolved,
-                    )
-                    heroSourcesPublished = heroSourcesResolved
-                }
-                batchIndex++
             }
 
+            repeat(pending.size) {
+                val (definition, result) = results.receive()
+                currentCoroutineContext().ensureActive()
+                if (activeRequestKey != requestKey) return@launch
+
+                unresolvedHeroKeys.remove(definition.cacheKey)
+                result.onSuccess { section -> loadedSections[definition.cacheKey] = section }
+                if (firstErrorMessage == null) firstErrorMessage = result.exceptionOrNull()?.message
+                cachedSections = loadedSections.toMap()
+                lastErrorMessage = firstErrorMessage
+                publishCurrentState(
+                    isLoading = true,
+                    requestKey = requestKey,
+                    heroSourcesResolved = unresolvedHeroKeys.isEmpty(),
+                )
+            }
+
+            currentCoroutineContext().ensureActive()
             if (activeRequestKey != requestKey) return@launch
 
-            cachedSections = loadedSections.toMap()
-            lastErrorMessage = firstErrorMessage
             activeRequestKey = null
             publishCurrentState(
                 isLoading = false,
@@ -266,6 +263,7 @@ object HomeRepository {
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
+            genre = genre,
             maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT,
             forceRefresh = forceRefresh,
         )
@@ -284,6 +282,7 @@ object HomeRepository {
                     manifestUrl = manifestUrl,
                     contentType = type,
                     catalogId = catalogId,
+                    genre = genre,
                     supportsPagination = supportsPagination,
                 ),
                 items = emptyList(),
@@ -301,6 +300,7 @@ object HomeRepository {
                 manifestUrl = manifestUrl,
                 contentType = type,
                 catalogId = catalogId,
+                genre = genre,
                 supportsPagination = supportsPagination,
             ),
             items = items,
@@ -488,9 +488,8 @@ object HomeRepository {
 private const val HOME_HERO_ITEM_LIMIT = 8
 private const val HOME_COLLECTION_HERO_SOURCE_LIMIT = 6
 private const val HOME_COLLECTION_HERO_SOURCE_ITEM_LIMIT = 8
-private const val HOME_CATALOG_FETCH_BATCH_SIZE = 4
+private const val HOME_CATALOG_FETCH_CONCURRENCY = 6
 private const val HOME_CATALOG_PREVIEW_FETCH_LIMIT = 18
-private const val HOME_CATALOG_PUBLISH_INTERVAL = 2
 
 private fun prioritizeDefinitions(
     definitions: List<HomeCatalogDefinition>,

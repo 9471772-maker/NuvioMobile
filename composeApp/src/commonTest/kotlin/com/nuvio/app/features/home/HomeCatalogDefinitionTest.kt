@@ -63,5 +63,7 @@ class HomeCatalogDefinitionTest {
         assertNotEquals(pendingSignature, failedSignature)
         assertNotEquals(pendingSignature, loadedSignature)
         assertNotEquals(failedSignature, loadedSignature)
+        assertEquals(loadedSignature, buildAddonCatalogRefreshSignature(listOf(loadedAddon.copy(isRefreshing = true))))
+        assertEquals(loadedSignature, buildAddonCatalogRefreshSignature(listOf(loadedAddon.copy(errorMessage = "Timed out"))))
     }
 }
