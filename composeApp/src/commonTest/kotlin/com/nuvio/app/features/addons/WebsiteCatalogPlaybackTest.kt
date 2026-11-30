@@ -7,6 +7,27 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
+
+    @Test
+    fun websiteCardSupportsAdditionalPosterAttributes() {
+        for (attribute in listOf(
+            "data-poster",
+            "data-image",
+            "data-cover",
+            "data-thumbnail",
+        )) {
+            val document = Ksoup.parse(
+                """<a href="/movie/example"><img $attribute="https://cdn.example/cover.jpg"></a>""",
+                "https://example.com/",
+            )
+            assertEquals(
+                "https://cdn.example/cover.jpg",
+                WebsiteCatalogAddons.cardPoster(document),
+            )
+        }
+    }
+
+
     @Test
     fun websitePlayerConfigurationSuppliesDirectMedia() {
         val xvideos = """<script>html5player.setVideoHLS('https://cdn.example/full.m3u8');</script>"""

@@ -171,8 +171,7 @@ internal object WebsiteCatalogAddons {
                                     movieBoxPosters(payload)[Url(itemUrl).encodedPath.trimEnd('/')]
                                         ?: detailPoster(document)
                                 }
-                                "krx18", "badnews", "xvideos", "youporn", "redtube" -> detailPoster(document)
-                                else -> null
+                                else -> detailPoster(document)
                             }
                             poster?.let { put("poster", it) }
                         })
@@ -468,7 +467,18 @@ internal object WebsiteCatalogAddons {
 
     internal fun cardPoster(card: Element): String? =
         card.select("img, video[poster]").firstNotNullOfOrNull { image ->
-            sequenceOf("data-src", "data-lazy-src", "data-original", "data-echo", "poster", "src")
+            sequenceOf(
+                "data-src",
+                "data-lazy-src",
+                "data-original",
+                "data-echo",
+                "data-poster",
+                "data-image",
+                "data-cover",
+                "data-thumbnail",
+                "poster",
+                "src",
+            )
                 .firstNotNullOfOrNull { imageUrl(image, it) }
         }
 
