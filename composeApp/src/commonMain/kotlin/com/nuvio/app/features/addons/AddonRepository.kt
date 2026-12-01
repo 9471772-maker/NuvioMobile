@@ -288,6 +288,18 @@ object AddonRepository {
             )
         }
 
+        val address = websiteUrl.trim()
+        val sourcePath = address.substringBefore("#")
+            .substringBefore("?").trimEnd('/')
+
+        if (
+            sourcePath.endsWith("/manifest.json") ||
+            WebsiteCatalogAddons.manifestForSource(sourcePath) != null ||
+            FreeFilmAddons.manifestForSource(sourcePath) != null
+        ) {
+            return addAddon(address)
+        }
+
         val profileId = currentProfileId
         val id = kotlin.uuid.Uuid.random().toString()
         val storageId = CustomAddonManifest.profileStorageId(
