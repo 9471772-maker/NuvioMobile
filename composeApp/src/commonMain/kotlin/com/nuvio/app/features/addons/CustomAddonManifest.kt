@@ -54,12 +54,53 @@ internal object CustomAddonManifest {
         if (url == manifestUrl(id)) return payload
 
         val definition = Json.parseToJsonElement(payload).jsonObject
+        val resource = path.substringAfter("/").decodeURLPart()
+
+        // Extracted single-video addon (from CustomAddonExtractor).
+        val extractedMedia = definition["_mediaUrls"] as? kotlinx.serialization.json.JsonArray
+        if (extractedMedia != null) {
+            val name = definition["name"]?.jsonPrimitive?.contentOrNull ?: "Custom video"
+            val poster = definition["_poster"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.startsWith("https://") }
+            val itemId = "customvideo:$id"
+            val meta = buildJsonObject {
+                put("id", itemId)
+                put("type", "movie")
+                put("name", name)
+                poster?.let { put("poster", it) }
+            }
+            return when {
+                resource == "catalog/movie/videos.json" ->
+                    buildJsonObject {
+                        put("metas", buildJsonArray { add(meta) })
+                    }.toString()
+
+                resource == "meta/movie/$itemId.json" ->
+                    buildJsonObject { put("meta", meta) }.toString()
+
+                resource == "stream/movie/$itemId.json" ->
+                    buildJsonObject {
+                        put("streams", buildJsonArray {
+                            extractedMedia.forEach { element ->
+                                val url = (element as? JsonPrimitive)?.contentOrNull
+                                    ?: return@forEach
+                                addJsonObject {
+                                    put("name", "Play in Nuvio")
+                                    put("url", url)
+                                }
+                            }
+                        })
+                    }.toString()
+
+                else -> error("Unsupported custom addon resource")
+            }
+        }
+
         val media = definition["videoUrl"]?.jsonPrimitive?.contentOrNull
             ?: error("No video catalog available")
         val name = definition["name"]!!.jsonPrimitive.content
         val poster = definition["posterUrl"]?.jsonPrimitive?.contentOrNull
         val itemId = "customvideo:$id"
-        val resource = path.substringAfter("/").decodeURLPart()
 
         val meta = buildJsonObject {
             put("id", itemId)

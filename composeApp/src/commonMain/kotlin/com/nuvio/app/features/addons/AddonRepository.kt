@@ -301,7 +301,23 @@ object AddonRepository {
                     return addAddon(detection.sourceManifestUrl)
 
                 CustomAddonDetector.Detection.Bookmark ->
-                    Unit // fall through to bookmark creation below
+                    Unit // fall through to extraction / bookmark below
+            }
+
+            // Best-effort: try to extract a playable video from the page
+            // itself before falling back to a plain website bookmark.
+            val extracted = try {
+                CustomAddonExtractor.extract(
+                    id = kotlin.uuid.Uuid.random().toString(),
+                    pageUrl = address,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (extracted != null) {
+                return installExtractedAddon(extracted)
             }
         }
 
@@ -346,6 +362,53 @@ object AddonRepository {
         } catch (error: Exception) {
             AddAddonResult.Error(
                 error.message ?: "Unable to create custom addon"
+            )
+        }
+    }
+
+    /**
+     * Persists an addon manifest produced by CustomAddonExtractor and adds it
+     * to the current profile's addon list. Mirrors the bookmark-install path
+     * but with a real catalog/meta/stream triple, so the extracted video shows
+     * on Home and plays in the built-in player.
+     */
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    private suspend fun installExtractedAddon(payload: String): AddAddonResult {
+        val profileId = currentProfileId
+        val id = kotlin.uuid.Uuid.random().toString()
+        val storageId = CustomAddonManifest.profileStorageId(profileId, id)
+        val manifestUrl = CustomAddonManifest.manifestUrl(id)
+
+        return try {
+            val manifest = AddonManifestParser.parse(
+                manifestUrl = manifestUrl,
+                payload = payload,
+            )
+
+            if (currentProfileId != profileId) {
+                return AddAddonResult.Error("Active profile changed")
+            }
+
+            AddonStorage.saveCustomAddonDefinition(storageId, payload)
+
+            _uiState.update { current ->
+                current.copy(
+                    addons = current.addons + ManagedAddon(
+                        manifestUrl = manifestUrl,
+                        manifest = manifest,
+                        isRefreshing = false,
+                        errorMessage = null,
+                    ),
+                )
+            }
+
+            persist()
+            AddAddonResult.Success(manifest)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AddAddonResult.Error(
+                error.message ?: "Unable to install extracted addon"
             )
         }
     }
