@@ -35,13 +35,29 @@ internal object FreeFilmAddons {
 
         val catalogPath = "catalog/movie/${source.key}"
         if (resource == "$catalogPath.json" ||
-            (resource.startsWith("$catalogPath/search=") && resource.endsWith(".json"))
+            (resource.startsWith("$catalogPath/") &&
+                resource.endsWith(".json"))
         ) {
-            val query = resource.takeIf { it.startsWith("$catalogPath/search=") }
-                ?.removePrefix("$catalogPath/search=")?.removeSuffix(".json")?.decodeURLPart()
+            val extras = resource
+                .removePrefix(catalogPath)
+                .removePrefix("/")
+                .removeSuffix(".json")
+                .split("&")
+                .filter { it.contains("=") }
+                .associate {
+                    it.substringBefore("=") to
+                        it.substringAfter("=").decodeURLPart()
+                }
+
+            val query = extras["search"]
+            val skip = extras["skip"]
+                ?.toIntOrNull()?.coerceIn(0, 10000) ?: 0
+
             val films = when (source) {
-                Source.Archive -> archiveCatalog(query, forceRefresh)
-                Source.Commons -> commonsFilms(query, null, forceRefresh)
+                Source.Archive ->
+                    archiveCatalog(query, forceRefresh, skip)
+                Source.Commons ->
+                    commonsFilms(query, null, forceRefresh, skip)
             }
             return buildJsonObject {
                 put("metas", buildJsonArray { films.forEach { add(it.metadata(source)) } })
@@ -100,16 +116,23 @@ internal object FreeFilmAddons {
                 put("id", source.key)
                 put("type", "movie")
                 put("name", source.title)
-                put("extra", buildJsonArray { addJsonObject { put("name", "search") } })
+                put("extra", buildJsonArray {
+                    addJsonObject { put("name", "search") }
+                    addJsonObject { put("name", "skip") }
+                })
             }
         })
     }
 
-    private suspend fun archiveCatalog(query: String?, forceRefresh: Boolean): List<Film> {
+    private suspend fun archiveCatalog(
+        query: String?,
+        forceRefresh: Boolean,
+        skip: Int = 0,
+    ): List<Film> {
         val terms = searchWords.findAll(query.orEmpty()).take(12).map { " AND title:\"${it.value}\"" }.joinToString("")
         val filter = "collection:feature_films AND mediatype:movies AND subject:\"public domain\"$terms"
         val api = "$archive/advancedsearch.php?q=${filter.encodeURLParameter()}" +
-            "&fl%5B%5D=identifier&fl%5B%5D=title&sort%5B%5D=downloads%20desc&rows=40&output=json"
+            "&fl%5B%5D=identifier&fl%5B%5D=title&sort%5B%5D=downloads%20desc&rows=40&page=${skip / 40 + 1}&output=json"
         return load(api, forceRefresh).obj("response")?.rows("docs").orEmpty().mapNotNull { row ->
             val id = row.text("identifier")?.takeIf(archiveId::matches) ?: return@mapNotNull null
             val name = row.text("title")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
@@ -133,13 +156,18 @@ internal object FreeFilmAddons {
         return Film(id, title, "$archive/services/img/$id", streams)
     }
 
-    private suspend fun commonsFilms(query: String?, pageId: Long?, forceRefresh: Boolean): List<Film> {
+    private suspend fun commonsFilms(
+        query: String?,
+        pageId: Long?,
+        forceRefresh: Boolean,
+        skip: Int = 0,
+    ): List<Film> {
         val terms = searchWords.findAll(query.orEmpty()).take(12).joinToString(" ") { it.value }
         val selector = if (pageId != null) {
             "pageids=$pageId"
         } else {
             val search = "filetype:video " + terms.ifBlank { "\"silent film\"" }
-            "generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch=${search.encodeURLParameter()}"
+            "generator=search&gsrnamespace=6&gsrlimit=40&gsroffset=$skip&gsrsearch=${search.encodeURLParameter()}"
         }
         val api = "$commons/w/api.php?action=query&$selector&prop=imageinfo" +
             "&iiprop=url%7Cmime&iiurlwidth=320&format=json&formatversion=2"

@@ -621,7 +621,7 @@ private fun CustomAddonCreationCard() {
                                 message = if (result.manifest.catalogs.isNotEmpty()) {
                                     "Catalog addon installed. Check Home."
                                 } else {
-                                    "Addon installed. No Home catalog provided."
+                                    "Website bookmark saved. This source does not provide a supported video catalog."
                                 }
                                 name = ""
                                 websiteUrl = ""
