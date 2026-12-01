@@ -92,7 +92,8 @@ internal actual object PlatformLocalAccountDataCleaner {
             val keyString = key as? String ?: continue
             if (
                 keyString.startsWith("stream_link_") ||
-                keyString.startsWith("cw_enrichment_cache_")
+                keyString.startsWith("cw_enrichment_cache_") ||
+                keyString.startsWith("custom_addon_")
             ) {
                 defaults.removeObjectForKey(keyString)
             }

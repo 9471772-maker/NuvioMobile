@@ -29,6 +29,26 @@ import kotlin.text.Charsets
 import java.util.concurrent.TimeUnit
 
 actual object AddonStorage {
+
+    actual fun loadCustomAddonDefinition(id: String): String? =
+        preferences?.getString("custom_addon_$id", null)
+
+    actual fun saveCustomAddonDefinition(id: String, definition: String) {
+        val storage = checkNotNull(preferences) {
+            "Addon storage is not initialized"
+        }
+
+        storage.edit()
+            .putString("custom_addon_$id", definition)
+            .apply()
+    }
+
+    actual fun removeCustomAddonDefinition(id: String) {
+        preferences?.edit()
+            ?.remove("custom_addon_$id")
+            ?.apply()
+    }
+
     private const val preferencesName = "nuvio_addons"
     private const val addonUrlsKey = "installed_manifest_urls"
     private const val addonEnabledStatesKey = "installed_manifest_enabled_states"

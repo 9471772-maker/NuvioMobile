@@ -4,7 +4,7 @@ internal suspend fun fetchAddonResponseText(
     url: String,
     forceRefresh: Boolean = false,
 ): String =
-    WebsiteBookmarkAddons.response(url)
+    CustomAddonManifest.response(url) ?: WebsiteBookmarkAddons.response(url)
         ?: WebsiteCatalogAddons.response(url, forceRefresh)
         ?: FreeFilmAddons.response(url, forceRefresh)
         ?: fetchAddonHttpText(url, forceRefresh)

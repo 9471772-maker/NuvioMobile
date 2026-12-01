@@ -24,6 +24,23 @@ import org.jetbrains.compose.resources.getString
 import platform.Foundation.NSUserDefaults
 
 actual object AddonStorage {
+
+    actual fun loadCustomAddonDefinition(id: String): String? =
+        NSUserDefaults.standardUserDefaults
+            .stringForKey("custom_addon_$id")
+
+    actual fun saveCustomAddonDefinition(id: String, definition: String) {
+        NSUserDefaults.standardUserDefaults.setObject(
+            definition,
+            forKey = "custom_addon_$id",
+        )
+    }
+
+    actual fun removeCustomAddonDefinition(id: String) {
+        NSUserDefaults.standardUserDefaults
+            .removeObjectForKey("custom_addon_$id")
+    }
+
     private const val addonUrlsKey = "installed_manifest_urls"
     private const val addonEnabledStatesKey = "installed_manifest_enabled_states"
 

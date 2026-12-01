@@ -67,6 +67,10 @@ object AddonRepository {
     private val activeRefreshJobs = mutableMapOf<String, Job>()
     private val pushJobsByProfile = mutableMapOf<Int, Job>()
 
+
+    internal fun customAddonProfileId(): Int =
+        currentProfileId
+
     fun initialize() {
         val effectiveProfileId = resolveEffectiveProfileId(ProfileRepository.activeProfileId)
         if (initialized) return
@@ -215,7 +219,17 @@ object AddonRepository {
                 }
             }
 
-            val urls = rowsByUrl.keys.toList()
+            val localCustomUrls = AddonStorage
+                .loadInstalledAddonUrls(currentProfileId)
+                .filter(CustomAddonManifest::isCustomUrl)
+
+            val localEnabledStates = loadLocalEnabledStates()
+
+            val urls = (
+                rowsByUrl.keys.filterNot(
+                    CustomAddonManifest::isCustomUrl
+                ) + localCustomUrls
+            ).distinct()
             log.i { "pullFromServer() — server returned ${rows.size} addons" }
             urls.forEachIndexed { i, u -> log.d { "  server[$i]: $u" } }
 
@@ -226,7 +240,13 @@ object AddonRepository {
                     existingByUrl[url].toPendingAddon(
                         manifestUrl = url,
                         userSetName = row?.name?.takeIf { it.isNotBlank() },
-                        enabled = row?.enabled,
+                        enabled = if (
+                            CustomAddonManifest.isCustomUrl(url)
+                        ) {
+                            localEnabledStates[url] ?: true
+                        } else {
+                            row?.enabled
+                        },
                     )
                 },
             )
@@ -251,6 +271,65 @@ object AddonRepository {
             state.addons.isEmpty() ||
                 state.addons.any { it.manifest != null } ||
                 state.addons.none { it.isRefreshing }
+        }
+    }
+
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    suspend fun createCustomAddon(
+        name: String,
+        websiteUrl: String,
+    ): AddAddonResult {
+        if (!initialized) initialize()
+
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) {
+            return AddAddonResult.Error(
+                getString(Res.string.profile_primary_addons_required)
+            )
+        }
+
+        val profileId = currentProfileId
+        val id = kotlin.uuid.Uuid.random().toString()
+        val storageId = CustomAddonManifest.profileStorageId(
+            profileId, id
+        )
+        val manifestUrl = CustomAddonManifest.manifestUrl(id)
+
+        return try {
+            val payload = CustomAddonManifest.generate(id, name, websiteUrl)
+
+            val manifest = AddonManifestParser.parse(
+                manifestUrl = manifestUrl,
+                payload = payload,
+            )
+
+            if (currentProfileId != profileId) {
+                return AddAddonResult.Error("Active profile changed")
+            }
+
+            AddonStorage.saveCustomAddonDefinition(
+                storageId, payload
+            )
+
+            _uiState.update { current ->
+                current.copy(
+                    addons = current.addons + ManagedAddon(
+                        manifestUrl = manifestUrl,
+                        manifest = manifest,
+                        isRefreshing = false,
+                        errorMessage = null,
+                    ),
+                )
+            }
+
+            persist()
+            AddAddonResult.Success(manifest)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AddAddonResult.Error(
+                error.message ?: "Unable to create custom addon"
+            )
         }
     }
 
@@ -306,6 +385,17 @@ object AddonRepository {
             if (changed) current.copy(addons = updatedAddons) else current
         }
         if (!changed) return
+        if (CustomAddonManifest.isCustomUrl(manifestUrl)) {
+            val id = manifestUrl
+                .removePrefix("https://nuvio-custom.invalid/")
+                .removeSuffix("/manifest.json")
+
+            AddonStorage.removeCustomAddonDefinition(
+                CustomAddonManifest.profileStorageId(
+                    currentProfileId, id
+                )
+            )
+        }
         persist()
         pushToServer()
     }
@@ -432,6 +522,9 @@ object AddonRepository {
         }
         val profileId = currentProfileId
         val addons = _uiState.value.addons
+            .filterNot {
+                CustomAddonManifest.isCustomUrl(it.manifestUrl)
+            }
             .distinctBy { it.manifestUrl }
             .mapIndexed { index, addon ->
                 AddonPushItem(

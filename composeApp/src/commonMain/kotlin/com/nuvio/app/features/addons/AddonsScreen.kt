@@ -150,6 +150,9 @@ internal fun AddonsSettingsPageContent(
                 },
             )
 
+
+            CustomAddonCreationCard()
+
             BulkAddonImportCard(
                 urls = bulkAddonUrls,
                 importing = bulkImporting,
@@ -475,6 +478,99 @@ private sealed interface AddonInstallModalState {
     }
 }
 
+
+@Composable
+private fun CustomAddonCreationCard() {
+    var name by rememberSaveable { mutableStateOf("") }
+    var websiteUrl by androidx.compose.runtime.remember {
+        mutableStateOf("")
+    }
+    var creating by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val scope = rememberCoroutineScope()
+
+    NuvioSurfaceCard {
+        Text(
+            text = "Create Custom Addon",
+            style = MaterialTheme.typography.titleMedium,
+        )
+
+        Text(
+            text = "Create an installable local JSON website bookmark.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        OutlinedTextField(
+            value = name,
+            onValueChange = {
+                name = it.take(100)
+                message = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !creating,
+            label = { Text("Addon name") },
+            singleLine = true,
+        )
+
+        OutlinedTextField(
+            value = websiteUrl,
+            onValueChange = {
+                websiteUrl = it
+                message = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !creating,
+            label = { Text("Website URL") },
+            placeholder = { Text("https://example.com") },
+            singleLine = true,
+        )
+
+        NuvioPrimaryButton(
+            text = if (creating) {
+                "Creating addon..."
+            } else {
+                "Create & Install Addon"
+            },
+            enabled = name.isNotBlank() &&
+                websiteUrl.isNotBlank() && !creating,
+            onClick = {
+                creating = true
+                message = null
+
+                scope.launch {
+                    try {
+                        when (
+                            val result = AddonRepository
+                                .createCustomAddon(name, websiteUrl)
+                        ) {
+                            is AddAddonResult.Success -> {
+                                message = "Addon installed successfully"
+                                name = ""
+                                websiteUrl = ""
+                            }
+
+                            is AddAddonResult.Error -> {
+                                message = result.message
+                            }
+                        }
+                    } finally {
+                        creating = false
+                    }
+                }
+            },
+        )
+
+        message?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
 @Composable
 private fun BulkAddonImportCard(
     urls: String,
@@ -569,7 +665,8 @@ private fun InstalledAddonCard(
     onDeleteClick: () -> Unit,
 ) {
     val manifest = addon.manifest
-    val bookmarkUrl = WebsiteBookmarkAddons.websiteUrl(addon.manifestUrl)
+    val bookmarkUrl = CustomAddonManifest.websiteUrl(addon.manifestUrl)
+        ?: WebsiteBookmarkAddons.websiteUrl(addon.manifestUrl)
     val bookmarkUriHandler = LocalUriHandler.current
 
     NuvioSurfaceCard {
