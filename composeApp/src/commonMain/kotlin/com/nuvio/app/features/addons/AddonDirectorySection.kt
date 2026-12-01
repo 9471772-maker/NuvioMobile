@@ -56,7 +56,7 @@ internal fun AddonDirectorySection(
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
 
-    LaunchedEffect(appliedSearch, reloadToken, category == "Websites") {
+    LaunchedEffect(appliedSearch, reloadToken, (category == "Websites" || category == "Folders")) {
         loading = true
         error = null
         entries = emptyList()
@@ -71,7 +71,7 @@ internal fun AddonDirectorySection(
                         it.description.contains(appliedSearch, ignoreCase = true)
                 }
             }
-            if (category == "Websites") return@LaunchedEffect
+            if ((category == "Websites" || category == "Folders")) return@LaunchedEffect
             val combined = linkedMapOf<String, AddonDirectoryEntry>()
             var requestedPage = 1
             var hasMore = true
@@ -121,13 +121,13 @@ internal fun AddonDirectorySection(
         val categories = remember(recommendations, entries) {
             (recommendations + entries).flatMap { it.categories }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
         }
-        val primaryCategories = listOf(null, "Websites", "Films", "Series", "Adult (18+)", "Live TV", "Anime", "Subtitles")
+        val primaryCategories = listOf(null, "Websites", "Folders", "Films", "Series", "Adult (18+)", "Live TV", "Anime", "Subtitles")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             primaryCategories.forEach { option ->
                 FilterChip(
                     selected = category == option,
                     onClick = {
-                        if (option == "Websites" && category != option) {
+                        if ((option == "Websites" || option == "Folders") && category != option) {
                             searchText = ""
                             appliedSearch = ""
                         }
@@ -175,7 +175,15 @@ internal fun AddonDirectorySection(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
-            placeholder = { Text(if (category == "Websites") "Search websites by name or domain" else "Search addons...") },
+            placeholder = {
+                Text(
+                    when (category) {
+                        "Folders" -> "Search folders by name"
+                        "Websites" -> "Search websites by name or domain"
+                        else -> "Search addons..."
+                    }
+                )
+            },
         )
         NuvioPrimaryButton(
             text = "Search directory",
@@ -186,7 +194,7 @@ internal fun AddonDirectorySection(
             },
         )
 
-        if (category != "Websites") Text(
+        if (category != "Websites" && category != "Folders") Text(
             text = "Available catalogue addons: $totalAddons",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
