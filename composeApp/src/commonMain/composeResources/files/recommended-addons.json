@@ -436,13 +436,11 @@
     "websiteUrl": "https://commons.wikimedia.org/wiki/Category:Films"
   },
   {
-    "manifestUrl": "https://cinejoy.pk",
-    "setupUrl": "https://cinejoy.pk",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/cinejoy-pk/manifest.json",
     "websiteUrl": "https://cinejoy.pk",
     "manifest": {
       "name": "Cinejoy",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -450,13 +448,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://bingebang.sx",
-    "setupUrl": "https://bingebang.sx",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/bingebang-sx/manifest.json",
     "websiteUrl": "https://bingebang.sx",
     "manifest": {
       "name": "Bingebang",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -464,13 +460,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://watched.cx/home",
-    "setupUrl": "https://watched.cx/home",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/watched-cx/manifest.json",
     "websiteUrl": "https://watched.cx/home",
     "manifest": {
       "name": "Watched",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -478,13 +472,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://allflix.org",
-    "setupUrl": "https://allflix.org",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/allflix-org/manifest.json",
     "websiteUrl": "https://allflix.org",
     "manifest": {
       "name": "Allflix",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -492,13 +484,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://daoban.lol",
-    "setupUrl": "https://daoban.lol",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/daoban-lol/manifest.json",
     "websiteUrl": "https://daoban.lol",
     "manifest": {
       "name": "Daoban",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -506,13 +496,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://cineshine.org",
-    "setupUrl": "https://cineshine.org",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/cineshine-org/manifest.json",
     "websiteUrl": "https://cineshine.org",
     "manifest": {
       "name": "Cineshine",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -520,13 +508,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://cinebros.net",
-    "setupUrl": "https://cinebros.net",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/cinebros-net/manifest.json",
     "websiteUrl": "https://cinebros.net",
     "manifest": {
       "name": "Cinebros",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -534,13 +520,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://moviepal.cc",
-    "setupUrl": "https://moviepal.cc",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/moviepal-cc/manifest.json",
     "websiteUrl": "https://moviepal.cc",
     "manifest": {
       "name": "Moviepal",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -548,13 +532,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://nexa.mov",
-    "setupUrl": "https://nexa.mov",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/nexa-mov/manifest.json",
     "websiteUrl": "https://nexa.mov",
     "manifest": {
       "name": "Nexa",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -562,13 +544,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://sleepy.lat",
-    "setupUrl": "https://sleepy.lat",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/sleepy-lat/manifest.json",
     "websiteUrl": "https://sleepy.lat",
     "manifest": {
       "name": "Sleepy",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -576,13 +556,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://reelix.ac",
-    "setupUrl": "https://reelix.ac",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/reelix-ac/manifest.json",
     "websiteUrl": "https://reelix.ac",
     "manifest": {
       "name": "Reelix",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -590,13 +568,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://fprime.at",
-    "setupUrl": "https://fprime.at",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/fprime-at/manifest.json",
     "websiteUrl": "https://fprime.at",
     "manifest": {
       "name": "Fprime",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -604,13 +580,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://movieorca.bz",
-    "setupUrl": "https://movieorca.bz",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/movieorca-bz/manifest.json",
     "websiteUrl": "https://movieorca.bz",
     "manifest": {
       "name": "Movieorca",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -618,13 +592,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://zenox.lol",
-    "setupUrl": "https://zenox.lol",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/zenox-lol/manifest.json",
     "websiteUrl": "https://zenox.lol",
     "manifest": {
       "name": "Zenox",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -632,13 +604,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://atlantic.bz",
-    "setupUrl": "https://atlantic.bz",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/atlantic-bz/manifest.json",
     "websiteUrl": "https://atlantic.bz",
     "manifest": {
       "name": "Atlantic",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -646,13 +616,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://vivarium.st",
-    "setupUrl": "https://vivarium.st",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/vivarium-st/manifest.json",
     "websiteUrl": "https://vivarium.st",
     "manifest": {
       "name": "Vivarium",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -660,13 +628,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://novahd.cc",
-    "setupUrl": "https://novahd.cc",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/novahd-cc/manifest.json",
     "websiteUrl": "https://novahd.cc",
     "manifest": {
       "name": "Novahd",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -674,13 +640,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://ghostflix.st",
-    "setupUrl": "https://ghostflix.st",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/ghostflix-st/manifest.json",
     "websiteUrl": "https://ghostflix.st",
     "manifest": {
       "name": "Ghostflix",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -688,13 +652,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://flystream.net",
-    "setupUrl": "https://flystream.net",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/flystream-net/manifest.json",
     "websiteUrl": "https://flystream.net",
     "manifest": {
       "name": "Flystream",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -702,13 +664,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://rivo.st",
-    "setupUrl": "https://rivo.st",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/rivo-st/manifest.json",
     "websiteUrl": "https://rivo.st",
     "manifest": {
       "name": "Rivo",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -716,13 +676,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://cinevu.icu",
-    "setupUrl": "https://cinevu.icu",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/cinevu-icu/manifest.json",
     "websiteUrl": "https://cinevu.icu",
     "manifest": {
       "name": "Cinevu",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -730,13 +688,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://movi47.site/home",
-    "setupUrl": "https://movi47.site/home",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/movi47-site/manifest.json",
     "websiteUrl": "https://movi47.site/home",
     "manifest": {
       "name": "Movi47",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -744,13 +700,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://framextv.pro",
-    "setupUrl": "https://framextv.pro",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/framextv-pro/manifest.json",
     "websiteUrl": "https://framextv.pro",
     "manifest": {
       "name": "Framextv",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -758,13 +712,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://zetmoon.live",
-    "setupUrl": "https://zetmoon.live",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/zetmoon-live/manifest.json",
     "websiteUrl": "https://zetmoon.live",
     "manifest": {
       "name": "Zetmoon",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -772,13 +724,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://zxcstream.com",
-    "setupUrl": "https://zxcstream.com",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/zxcstream-com/manifest.json",
     "websiteUrl": "https://zxcstream.com",
     "manifest": {
       "name": "Zxcstream",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -786,13 +736,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://flixeo.tv/home",
-    "setupUrl": "https://flixeo.tv/home",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/flixeo-tv/manifest.json",
     "websiteUrl": "https://flixeo.tv/home",
     "manifest": {
       "name": "Flixeo",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -800,13 +748,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://redflix.ac",
-    "setupUrl": "https://redflix.ac",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/redflix-ac/manifest.json",
     "websiteUrl": "https://redflix.ac",
     "manifest": {
       "name": "Redflix",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -814,13 +760,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://vexo.surf",
-    "setupUrl": "https://vexo.surf",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/vexo-surf/manifest.json",
     "websiteUrl": "https://vexo.surf",
     "manifest": {
       "name": "Vexo",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"
@@ -828,13 +772,11 @@
     "nsfw": false
   },
   {
-    "manifestUrl": "https://netprime.me",
-    "setupUrl": "https://netprime.me",
-    "openWebsite": true,
+    "manifestUrl": "https://nuvio-bookmarks.invalid/netprime-me/manifest.json",
     "websiteUrl": "https://netprime.me",
     "manifest": {
       "name": "Netprime",
-      "description": "Website link. Native catalog and playback support not verified."
+      "description": "Installable website bookmark. Native streaming not verified."
     },
     "categories": [
       "Websites"

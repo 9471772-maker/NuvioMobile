@@ -569,8 +569,21 @@ private fun InstalledAddonCard(
     onDeleteClick: () -> Unit,
 ) {
     val manifest = addon.manifest
+    val bookmarkUrl = WebsiteBookmarkAddons.websiteUrl(addon.manifestUrl)
+    val bookmarkUriHandler = LocalUriHandler.current
 
     NuvioSurfaceCard {
+        if (bookmarkUrl != null) {
+            TextButton(
+                enabled = addon.enabled,
+                onClick = {
+                    bookmarkUriHandler.openUri(bookmarkUrl)
+                },
+            ) {
+                Text("Open website")
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
