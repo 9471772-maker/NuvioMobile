@@ -58,6 +58,7 @@ jobs:
 
       - name: Verify Apple toolchain
         run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
