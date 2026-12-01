@@ -485,6 +485,14 @@ private fun CustomAddonCreationCard() {
     var websiteUrl by androidx.compose.runtime.remember {
         mutableStateOf("")
     }
+    var posterUrl by androidx.compose.runtime.remember {
+        mutableStateOf("")
+    }
+
+    var sourceType by rememberSaveable {
+        mutableStateOf("website")
+    }
+
     var creating by androidx.compose.runtime.remember { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -497,7 +505,7 @@ private fun CustomAddonCreationCard() {
         )
 
         Text(
-            text = "Create an installable local JSON website bookmark.",
+            text = "Create an installable local JSON addon.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -514,6 +522,36 @@ private fun CustomAddonCreationCard() {
             singleLine = true,
         )
 
+        Text("Source type")
+
+        TextButton(
+            enabled = !creating,
+            onClick = {
+                sourceType = "website"
+                message = null
+            },
+        ) {
+            Text(
+                if (sourceType == "website")
+                    "Website bookmark (Selected)"
+                else "Website bookmark"
+            )
+        }
+
+        TextButton(
+            enabled = !creating,
+            onClick = {
+                sourceType = "video"
+                message = null
+            },
+        ) {
+            Text(
+                if (sourceType == "video")
+                    "Direct video URL (Not yet supported)"
+                else "Direct video URL"
+            )
+        }
+
         OutlinedTextField(
             value = websiteUrl,
             onValueChange = {
@@ -522,10 +560,38 @@ private fun CustomAddonCreationCard() {
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = !creating,
-            label = { Text("Website URL") },
+            label = {
+                Text(
+                    if (sourceType == "video")
+                        "Direct video URL"
+                    else "Website URL"
+                )
+            },
             placeholder = { Text("https://example.com") },
             singleLine = true,
         )
+
+        if (sourceType == "video") {
+            OutlinedTextField(
+                value = posterUrl,
+                onValueChange = {
+                    posterUrl = it
+                    message = null
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !creating,
+                label = { Text("Poster image URL (optional)") },
+                placeholder = {
+                    Text("https://example.com/poster.jpg")
+                },
+                singleLine = true,
+            )
+
+            Text(
+                text = "Use media that you own or have permission to access.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
 
         NuvioPrimaryButton(
             text = if (creating) {
@@ -534,7 +600,8 @@ private fun CustomAddonCreationCard() {
                 "Create & Install Addon"
             },
             enabled = name.isNotBlank() &&
-                websiteUrl.isNotBlank() && !creating,
+                websiteUrl.isNotBlank() &&
+                sourceType == "website" && !creating,
             onClick = {
                 creating = true
                 message = null
