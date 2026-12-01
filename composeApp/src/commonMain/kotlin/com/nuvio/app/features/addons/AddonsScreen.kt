@@ -505,7 +505,7 @@ private fun CustomAddonCreationCard() {
         )
 
         Text(
-            text = "Create an installable local JSON addon.",
+            text = "Install compatible catalog addons or save unsupported websites as bookmarks.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -533,8 +533,8 @@ private fun CustomAddonCreationCard() {
         ) {
             Text(
                 if (sourceType == "website")
-                    "Website bookmark (Selected)"
-                else "Website bookmark"
+                    "Automatic URL detection (Selected)"
+                else "Automatic URL detection"
             )
         }
 
@@ -564,7 +564,7 @@ private fun CustomAddonCreationCard() {
                 Text(
                     if (sourceType == "video")
                         "Direct video URL"
-                    else "Website URL"
+                    else "Website or addon URL"
                 )
             },
             placeholder = { Text("https://example.com") },
@@ -613,7 +613,11 @@ private fun CustomAddonCreationCard() {
                                 .createCustomAddon(name, websiteUrl)
                         ) {
                             is AddAddonResult.Success -> {
-                                message = "Addon installed successfully"
+                                message = if (result.manifest.catalogs.isNotEmpty()) {
+                                    "Catalog addon installed. Check Home."
+                                } else {
+                                    "Addon installed. No Home catalog provided."
+                                }
                                 name = ""
                                 websiteUrl = ""
                             }
