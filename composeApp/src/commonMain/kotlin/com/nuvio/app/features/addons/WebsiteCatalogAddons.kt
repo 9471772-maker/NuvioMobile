@@ -105,6 +105,24 @@ internal object WebsiteCatalogAddons {
         }?.let { "${it.base}manifest.json" }
     }
 
+    /**
+     * Detects a deep link (e.g. /movies/some-film) into a known source and
+     * returns that source's manifest URL. Per detection policy (a), any
+     * recognised deep link installs the whole source catalog.
+     */
+    fun manifestForDeepLink(host: String, encodedPath: String): String? {
+        val source = sources.firstOrNull { sameWebsiteHost(host, it.host) }
+            ?: return null
+        val path = encodedPath.trimEnd('/')
+        if (path.isEmpty()) return null
+        // Only treat as a deep link if it isn't already the source root
+        // (that case is handled by manifestForSource).
+        if (path == source.path.trimEnd('/')) return null
+        // Require the path to look like an item under this source.
+        if (!source.itemPath.containsMatchIn(path)) return null
+        return "${source.base}manifest.json"
+    }
+
     suspend fun response(url: String, forceRefresh: Boolean): String? {
         val parsed = runCatching { Url(url) }.getOrNull() ?: return null
         val source = sources.firstOrNull { sameWebsiteHost(parsed.host, it.host) } ?: return null

@@ -291,15 +291,18 @@ object AddonRepository {
         }
 
         val address = websiteUrl.trim()
-        val sourcePath = address.substringBefore("#")
-            .substringBefore("?").trimEnd('/')
 
-        if (!directVideo && (
-            sourcePath.endsWith("/manifest.json") ||
-            WebsiteCatalogAddons.manifestForSource(sourcePath) != null ||
-            FreeFilmAddons.manifestForSource(sourcePath) != null
-        )) {
-            return addAddon(address)
+        if (!directVideo) {
+            when (val detection = CustomAddonDetector.detect(address)) {
+                is CustomAddonDetector.Detection.AddonManifest ->
+                    return addAddon(detection.manifestUrl)
+
+                is CustomAddonDetector.Detection.CatalogSource ->
+                    return addAddon(detection.sourceManifestUrl)
+
+                CustomAddonDetector.Detection.Bookmark ->
+                    Unit // fall through to bookmark creation below
+            }
         }
 
         val profileId = currentProfileId
