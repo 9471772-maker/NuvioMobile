@@ -279,6 +279,8 @@ object AddonRepository {
     suspend fun createCustomAddon(
         name: String,
         websiteUrl: String,
+        directVideo: Boolean = false,
+        posterUrl: String = "",
     ): AddAddonResult {
         if (!initialized) initialize()
 
@@ -292,11 +294,11 @@ object AddonRepository {
         val sourcePath = address.substringBefore("#")
             .substringBefore("?").trimEnd('/')
 
-        if (
+        if (!directVideo && (
             sourcePath.endsWith("/manifest.json") ||
             WebsiteCatalogAddons.manifestForSource(sourcePath) != null ||
             FreeFilmAddons.manifestForSource(sourcePath) != null
-        ) {
+        )) {
             return addAddon(address)
         }
 
@@ -308,7 +310,7 @@ object AddonRepository {
         val manifestUrl = CustomAddonManifest.manifestUrl(id)
 
         return try {
-            val payload = CustomAddonManifest.generate(id, name, websiteUrl)
+            val payload = CustomAddonManifest.generate(id, name, websiteUrl, directVideo, posterUrl)
 
             val manifest = AddonManifestParser.parse(
                 manifestUrl = manifestUrl,

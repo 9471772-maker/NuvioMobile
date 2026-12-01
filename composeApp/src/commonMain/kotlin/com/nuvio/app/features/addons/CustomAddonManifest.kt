@@ -8,6 +8,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import io.ktor.http.Url
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import io.ktor.http.decodeURLPart
 
 internal object CustomAddonManifest {
 
@@ -38,19 +41,64 @@ internal object CustomAddonManifest {
     fun response(url: String): String? {
         if (!isCustomUrl(url)) return null
 
-        val id = url.removePrefix(prefix)
-            .removeSuffix("/manifest.json")
+        val path = url.removePrefix(prefix)
+        val id = path.substringBefore("/")
+        require(validId.matches(id))
 
-        require(validId.matches(id) &&
-            url == manifestUrl(id)) {
-            "Invalid custom addon URL"
+        val payload = AddonStorage.loadCustomAddonDefinition(
+            profileStorageId(
+                AddonRepository.customAddonProfileId(), id
+            )
+        ) ?: error("Custom addon is not available for this profile")
+
+        if (url == manifestUrl(id)) return payload
+
+        val definition = Json.parseToJsonElement(payload).jsonObject
+        val media = definition["videoUrl"]?.jsonPrimitive?.contentOrNull
+            ?: error("No video catalog available")
+        val name = definition["name"]!!.jsonPrimitive.content
+        val poster = definition["posterUrl"]?.jsonPrimitive?.contentOrNull
+        val itemId = "customvideo:$id"
+        val resource = path.substringAfter("/").decodeURLPart()
+
+        val meta = buildJsonObject {
+            put("id", itemId)
+            put("type", "movie")
+            put("name", name)
+            poster?.let { put("poster", it) }
         }
 
-        val profileId = AddonRepository.customAddonProfileId()
+        return when {
+            resource == "catalog/movie/videos.json" ->
+                buildJsonObject {
+                    put("metas", buildJsonArray { add(meta) })
+                }.toString()
 
-        return AddonStorage.loadCustomAddonDefinition(
-            profileStorageId(profileId, id)
-        ) ?: error("Custom addon is not available for this profile")
+            resource.startsWith("catalog/movie/videos/search=") &&
+                resource.endsWith(".json") ->
+                buildJsonObject {
+                    val query = resource.substringAfter("search=")
+                        .removeSuffix(".json")
+                    put("metas", buildJsonArray {
+                        if (name.contains(query, ignoreCase = true)) add(meta)
+                    })
+                }.toString()
+
+            resource == "meta/movie/$itemId.json" ->
+                buildJsonObject { put("meta", meta) }.toString()
+
+            resource == "stream/movie/$itemId.json" ->
+                buildJsonObject {
+                    put("streams", buildJsonArray {
+                        addJsonObject {
+                            put("name", "Play in Nuvio")
+                            put("url", media)
+                        }
+                    })
+                }.toString()
+
+            else -> error("Unsupported custom addon resource")
+        }
     }
 
 
@@ -72,6 +120,8 @@ internal object CustomAddonManifest {
         id: String,
         name: String,
         websiteUrl: String,
+        directVideo: Boolean = false,
+        posterUrl: String = "",
     ): String {
         require(validId.matches(id)) {
             "Invalid custom addon ID"
@@ -93,6 +143,57 @@ internal object CustomAddonManifest {
             parsed.password == null
         ) {
             "Enter a valid HTTPS website URL"
+        }
+
+        if (directVideo) {
+            require(
+                parsed.encodedPath.lowercase().let {
+                    it.endsWith(".mp4") || it.endsWith(".m3u8")
+                }
+            ) { "Enter a direct MP4 or HLS video URL" }
+
+            val poster = posterUrl.trim()
+            if (poster.isNotEmpty()) {
+                val image = Url(poster)
+                require(
+                    poster.startsWith("https://") &&
+                    poster.length <= 2048 &&
+                    poster.none { it.isWhitespace() || it.isISOControl() } &&
+                    image.host.isNotBlank() &&
+                    image.user == null &&
+                    image.password == null
+                ) { "Enter a valid HTTPS poster URL" }
+            }
+
+            return buildJsonObject {
+                put("id", "app.nuvio.custom.$id")
+                put("name", name.trim())
+                put("version", "1.0.0")
+                put("description", "User-provided direct video")
+                put("videoUrl", address)
+                if (poster.isNotEmpty()) put("posterUrl", poster)
+                put("types", buildJsonArray {
+                    add(JsonPrimitive("movie"))
+                })
+                put("idPrefixes", buildJsonArray {
+                    add(JsonPrimitive("customvideo:$id"))
+                })
+                put("resources", buildJsonArray {
+                    listOf("catalog", "meta", "stream").forEach {
+                        add(JsonPrimitive(it))
+                    }
+                })
+                put("catalogs", buildJsonArray {
+                    addJsonObject {
+                        put("id", "videos")
+                        put("type", "movie")
+                        put("name", name.trim())
+                        put("extra", buildJsonArray {
+                            addJsonObject { put("name", "search") }
+                        })
+                    }
+                })
+            }.toString()
         }
 
         return buildJsonObject {

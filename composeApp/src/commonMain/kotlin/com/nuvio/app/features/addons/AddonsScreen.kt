@@ -547,7 +547,7 @@ private fun CustomAddonCreationCard() {
         ) {
             Text(
                 if (sourceType == "video")
-                    "Direct video URL (Not yet supported)"
+                    "Direct video URL (Selected)"
                 else "Direct video URL"
             )
         }
@@ -601,7 +601,7 @@ private fun CustomAddonCreationCard() {
             },
             enabled = name.isNotBlank() &&
                 websiteUrl.isNotBlank() &&
-                sourceType == "website" && !creating,
+                !creating,
             onClick = {
                 creating = true
                 message = null
@@ -610,7 +610,12 @@ private fun CustomAddonCreationCard() {
                     try {
                         when (
                             val result = AddonRepository
-                                .createCustomAddon(name, websiteUrl)
+                                .createCustomAddon(
+                                    name,
+                                    websiteUrl,
+                                    directVideo = sourceType == "video",
+                                    posterUrl = posterUrl,
+                                )
                         ) {
                             is AddAddonResult.Success -> {
                                 message = if (result.manifest.catalogs.isNotEmpty()) {
@@ -620,6 +625,7 @@ private fun CustomAddonCreationCard() {
                                 }
                                 name = ""
                                 websiteUrl = ""
+                                posterUrl = ""
                             }
 
                             is AddAddonResult.Error -> {
