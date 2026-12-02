@@ -41,9 +41,13 @@ internal object CustomAddonExtractor {
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
-            null
-        } ?: return null
+        } catch (e: Exception) {
+            println("CustomAddonExtractor: fetch failed - ${e.message}")
+            return null
+        } ?: run {
+            println("CustomAddonExtractor: fetch timed out")
+            return null
+        }
 
         val media = try {
             WebsiteCatalogAddons.directWebsiteMedia(html, pageUrl)

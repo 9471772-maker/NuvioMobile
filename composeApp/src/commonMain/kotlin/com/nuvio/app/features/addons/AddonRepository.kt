@@ -300,8 +300,16 @@ object AddonRepository {
                 is CustomAddonDetector.Detection.CatalogSource ->
                     return addAddon(detection.sourceManifestUrl)
 
-                CustomAddonDetector.Detection.Bookmark ->
-                    Unit // fall through to extraction / bookmark below
+                CustomAddonDetector.Detection.Bookmark -> {
+                    // Double check: maybe the detector failed on Android but the host is known.
+                    // Try to match the host against our known sources.
+                    val parsed = runCatching { io.ktor.http.Url(address) }.getOrNull()
+                    if (parsed != null) {
+                        val manifest = WebsiteCatalogAddons.manifestForDeepLink(parsed.host, parsed.encodedPath)
+                            ?: FreeFilmAddons.manifestForSource(address)
+                        if (manifest != null) return addAddon(manifest)
+                    }
+                }
             }
 
             // Best-effort: try to extract a playable video from the page
