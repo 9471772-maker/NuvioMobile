@@ -42,10 +42,15 @@ internal fun WebsitePlayerDialog(
     var pending by remember(page) { mutableStateOf<WebsiteVideoAction?>(null) }
     var message by remember(page) { mutableStateOf("") }
     var handedOff by remember(page) { mutableStateOf(false) }
-    var autoHandoff by remember(page) { mutableStateOf(false) }
+    var autoHandoff by remember(page) { mutableStateOf(true) }
 
     LaunchedEffect(page, autoHandoff) {
         if (!autoHandoff) return@LaunchedEffect
+        // Trigger instantly on open
+        if (pending == null && message.isEmpty() && !handedOff) {
+            pending = WebsiteVideoAction.AutoPlay
+            request++
+        }
         while (isActive && !handedOff) {
             delay(1000)
             if (pending == null && message.isEmpty() && !handedOff) {
@@ -73,6 +78,15 @@ internal fun WebsitePlayerDialog(
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize()) {
+            if (autoHandoff && pending != null && message.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(16.dp))
+                        Text("Extracting video from website...")
+                    }
+                }
+            } else {
             Column(Modifier.safeDrawingPadding()) {
                 Row {
                     TextButton(onClick = onClose) { Text("Close") }
@@ -119,6 +133,7 @@ internal fun WebsitePlayerDialog(
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     ) { Text("Download") }
                 }
+            }
             }
         }
     }
