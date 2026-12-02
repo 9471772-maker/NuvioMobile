@@ -201,7 +201,7 @@ internal object WebsiteCatalogAddons {
         }
     }
 
-    internal const val sitePlayerName = "Play in Nuvio"
+    internal const val sitePlayerName = "Play website video inside Nuvio"
 
     internal fun supportsSitePlayer(url: String): Boolean =
         sources.any { it.key in setOf("moviebox", "krx18", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube") &&
