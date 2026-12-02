@@ -104,6 +104,10 @@ internal object CustomAddonExtractor {
                     put("id", "videos")
                     put("type", "movie")
                     put("name", title.take(80))
+                    put("extra", buildJsonArray {
+                        addJsonObject { put("name", "search") }
+                        addJsonObject { put("name", "skip") }
+                    })
                 }
             })
             put("_mediaUrls", buildJsonArray { media.forEach { add(JsonPrimitive(it)) } })
