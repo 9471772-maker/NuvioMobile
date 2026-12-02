@@ -604,9 +604,7 @@ private fun CustomAddonCreationCard() {
             } else {
                 "Create & Install Addon"
             },
-            enabled = websiteUrl.isNotBlank() &&
-                (sourceType == "video" || name.isNotBlank()) &&
-                !creating,
+            enabled = websiteUrl.isNotBlank() && !creating,
             onClick = {
                 creating = true
                 message = null

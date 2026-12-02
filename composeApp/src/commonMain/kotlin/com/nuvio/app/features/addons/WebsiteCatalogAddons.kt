@@ -115,11 +115,13 @@ internal object WebsiteCatalogAddons {
             ?: return null
         val path = encodedPath.trimEnd('/')
         if (path.isEmpty()) return null
-        // Only treat as a deep link if it isn't already the source root
-        // (that case is handled by manifestForSource).
         if (path == source.path.trimEnd('/')) return null
-        // Require the path to look like an item under this source.
-        if (!source.itemPath.containsMatchIn(path)) return null
+        
+        // Be more forgiving: if it matches the item pattern, OR if it's a category/tag page on the same host,
+        // we should still install the source catalog.
+        val isCategoryPage = path.contains("/tag/") || path.contains("/category/") || path.contains("/categories/")
+        if (!source.itemPath.containsMatchIn(path) && !isCategoryPage) return null
+        
         return "${source.base}manifest.json"
     }
 
