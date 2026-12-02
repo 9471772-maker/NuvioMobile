@@ -518,7 +518,12 @@ private fun CustomAddonCreationCard() {
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = !creating,
-            label = { Text("Addon name") },
+            label = { 
+                Text(
+                    if (sourceType == "video") "Addon name" 
+                    else "Addon name (optional)"
+                ) 
+            },
             singleLine = true,
         )
 
@@ -599,8 +604,8 @@ private fun CustomAddonCreationCard() {
             } else {
                 "Create & Install Addon"
             },
-            enabled = name.isNotBlank() &&
-                websiteUrl.isNotBlank() &&
+            enabled = websiteUrl.isNotBlank() &&
+                (sourceType == "video" || name.isNotBlank()) &&
                 !creating,
             onClick = {
                 creating = true
@@ -611,7 +616,7 @@ private fun CustomAddonCreationCard() {
                         when (
                             val result = AddonRepository
                                 .createCustomAddon(
-                                    name,
+                                    name.ifBlank { "Custom Addon" },
                                     websiteUrl,
                                     directVideo = sourceType == "video",
                                     posterUrl = posterUrl,

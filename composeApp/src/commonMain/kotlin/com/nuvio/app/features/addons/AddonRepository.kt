@@ -321,8 +321,10 @@ object AddonRepository {
                 )
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                null
+            } catch (error: Exception) {
+                // If the URL looks like a website, we want to know *why* it failed.
+                // We'll return an error instead of silently falling back to a bookmark.
+                return AddAddonResult.Error("Failed to extract video: ${error.message}")
             }
             if (extracted != null) {
                 return installExtractedAddon(extracted)
