@@ -19,13 +19,6 @@ git clone --quiet --depth 1 --branch v0.1.6 https://github.com/NuvioMedia/nuvio-
 test "$(git -C "$engine" rev-parse HEAD)" = "$engine_commit"
 git -C "$engine" apply "$patch"
 
-# Xcode 16.4 / macOS 15 libc++ doesn't expose std::stop_callback even with
-# -std=c++20. Apply a portable shim when compiling on Intel macos runners.
-libcxx_patch="$repository_root/scripts/nuvio-engine-libcxx-stop-callback.patch"
-if [[ "$(uname -m)" == "x86_64" ]]; then
-    git -C "$engine" apply "$libcxx_patch"
-fi
-
 case "$platform" in
     ios)
         "$engine/scripts/build-apple-xcframework.sh"
