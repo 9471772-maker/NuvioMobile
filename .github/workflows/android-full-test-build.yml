@@ -16,6 +16,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      KOTLIN_DAEMON_JVMARGS: -Xmx2048M
+      NUVIO_GRADLE_JVMARGS: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+    env:
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
 
@@ -61,6 +66,17 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Apply CI Gradle memory limits
+        shell: bash
+        run: |
+          sed -i \
+            -e 's|^kotlin\.daemon\.jvmargs=.*|kotlin.daemon.jvmargs=-Xmx2048M|' \
+            -e 's|^kotlin\.native\.jvmArgs=.*|kotlin.native.jvmArgs=-Xmx4608M|' \
+            -e 's|^org\.gradle\.jvmargs=.*|org.gradle.jvmargs=-Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m|' \
+            gradle.properties
+          echo "CI Gradle memory settings:"
+          grep -nE '^(kotlin\.daemon\.jvmargs|kotlin\.native\.jvmArgs|org\.gradle\.jvmargs)=' gradle.properties
 
       - name: Build Full Release APKs
         run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full --stacktrace
