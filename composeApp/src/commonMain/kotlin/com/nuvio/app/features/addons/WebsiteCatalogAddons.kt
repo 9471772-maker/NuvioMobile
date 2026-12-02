@@ -88,6 +88,8 @@ internal object WebsiteCatalogAddons {
             Regex("/t/[0-9]+"), "a[href*='/t/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
+        Source("jvplayer", "JVPlayer Cloud", "https://jvplayer.org/",
+            Regex("/d/[a-zA-Z0-9]+"), "div.file-grid article.drive-file-card", adult = true),
     )
     private const val emptyCatalog = """{"metas":[]}"""
     private val itemResource = Regex("(meta|stream)/movie/([^/]+)\\.json")
@@ -551,6 +553,25 @@ internal object WebsiteCatalogAddons {
             val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
             posters.putAll(movieBoxPosters(payload))
         }
+        if (source.key == "jvplayer") {
+            val items = document.select(source.selector).mapNotNull { card ->
+                val anchor = card.selectFirst("a.file-name") ?: return@mapNotNull null
+                val path = runCatching { Url(anchor.absUrl("href")).encodedPath }.getOrNull() ?: return@mapNotNull null
+                val title = anchor.attr("title").trim().ifBlank { anchor.text().trim() }
+                val poster = card.selectFirst("img")?.absUrl("src")
+                
+                buildJsonObject {
+                    put("id", source.itemId(path))
+                    put("type", "movie")
+                    put("name", title)
+                    if (poster?.startsWith("https://") == true) put("poster", poster)
+                }
+            }
+            return buildJsonObject {
+                put("metas", buildJsonArray { items.forEach { add(it) } })
+            }.toString()
+        }
+
         val items = document.select(source.selector).mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val title = sequenceOf(
