@@ -57,14 +57,9 @@ jobs:
 
       - name: Verify Apple toolchain
         run: |
-          echo "Available Xcodes:"
-          ls -d /Applications/Xcode*.app 2>/dev/null || true
-          echo "Current:"
           xcode-select -p
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-          echo "libc++ version:"
-          clang --version | head -1
 
       - name: Configure runtime properties
         run: |
