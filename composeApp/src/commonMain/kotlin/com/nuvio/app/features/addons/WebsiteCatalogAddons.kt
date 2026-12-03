@@ -130,6 +130,16 @@ internal object WebsiteCatalogAddons {
     suspend fun response(url: String, forceRefresh: Boolean): String? {
         val parsed = runCatching { Url(url) }.getOrNull() ?: return null
         val source = sources.firstOrNull { sameWebsiteHost(parsed.host, it.host) } ?: return null
+        
+        // Explicit fix for jvplayer folder pages
+        if (source.key == "jvplayer") {
+            if (parsed.encodedPath.endsWith("/manifest.json")) return manifest(source).toString()
+            if (parsed.encodedPath.contains("/f/")) {
+                val html = fetchAddonHttpText(url, forceRefresh)
+                return catalog(source, html, forceRefresh = forceRefresh)
+            }
+        }
+
         val resource = when {
             parsed.encodedPath.startsWith(source.path) -> parsed.encodedPath.removePrefix(source.path)
             source.key == "xhamster" -> parsed.encodedPath.removePrefix("/")
