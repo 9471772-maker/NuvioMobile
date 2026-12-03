@@ -544,6 +544,32 @@ internal object WebsiteCatalogAddons {
         return response.body
     }
 
+    internal fun jvPlayerCatalog(document: Element, query: String? = null): String {
+        val source = sources.first { it.key == "jvplayer" }
+        val items = document.select(source.selector).mapNotNull { card ->
+            val links = card.select("a[href]")
+            val anchor = card.selectFirst("a.file-name[href]") ?: links.firstOrNull() ?: return@mapNotNull null
+            val path = itemPath(source, anchor) ?: return@mapNotNull null
+            val title = sequenceOf(anchor.attr("title"), anchor.text(), links.firstOrNull()?.attr("aria-label").orEmpty())
+                .map(String::trim)
+                .firstOrNull(String::isNotEmpty) ?: return@mapNotNull null
+            buildJsonObject {
+                put("id", source.itemId(path))
+                put("type", "movie")
+                put("name", title)
+                cardPoster(card)?.let { put("poster", it) }
+            }
+        }.distinctBy { it["id"] }
+        check(items.isNotEmpty()) { "JVPlayer did not return any recognizable video cards." }
+        return buildJsonObject {
+            put("metas", buildJsonArray {
+                for (item in items) {
+                    if (query == null || matchesWebsiteSearch(query, item.text("name").orEmpty())) add(item)
+                }
+            })
+        }.toString()
+    }
+
     private suspend fun catalog(
         source: Source,
         html: String,
@@ -552,6 +578,7 @@ internal object WebsiteCatalogAddons {
         forceRefresh: Boolean = false,
     ): String {
         val document = Ksoup.parse(html, page)
+        if (source.key == "jvplayer") return jvPlayerCatalog(document, query)
         val cardPosters = document.select("a[href]").mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val poster = cardPoster(anchor) ?: return@mapNotNull null
@@ -562,26 +589,6 @@ internal object WebsiteCatalogAddons {
             val payload = document.selectFirst("script#__NUXT_DATA__")?.data().orEmpty()
             posters.putAll(movieBoxPosters(payload))
         }
-        if (source.key == "jvplayer") {
-            val items = document.select(source.selector).mapNotNull { card ->
-                val anchor = card.selectFirst("a.file-name") ?: return@mapNotNull null
-                val path = itemPath(source, anchor) ?: return@mapNotNull null
-                val title = anchor.attr("title").trim().ifBlank { anchor.text().trim() }
-                if (title.isBlank() || (query != null && !matchesWebsiteSearch(query, title))) return@mapNotNull null
-                val poster = cardPoster(card)
-                
-                buildJsonObject {
-                    put("id", source.itemId(path))
-                    put("type", "movie")
-                    put("name", title)
-                    if (poster?.startsWith("https://") == true) put("poster", poster)
-                }
-            }
-            return buildJsonObject {
-                put("metas", buildJsonArray { items.distinctBy { it["id"] }.forEach { add(it) } })
-            }.toString()
-        }
-
         val items = document.select(source.selector).mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val title = sequenceOf(
