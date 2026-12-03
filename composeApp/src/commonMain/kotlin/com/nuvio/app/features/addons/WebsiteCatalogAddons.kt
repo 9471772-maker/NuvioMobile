@@ -88,6 +88,8 @@ internal object WebsiteCatalogAddons {
             Regex("/t/[0-9]+"), "a[href*='/t/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
+        Source("mlwbd", "MLWBD", "https://fojik.site/",
+            Regex("/movie/[a-zA-Z0-9_%.-]+"), "a[href*='/movie/']", adult = false),
         Source("jvplayer", "JVPlayer Cloud", "https://jvplayer.org/",
             Regex("/d/[a-zA-Z0-9]+"), "div.file-grid article.drive-file-card", adult = true),
     )
@@ -109,8 +111,13 @@ internal object WebsiteCatalogAddons {
 
     fun manifestForSource(url: String): String? {
         val parsed = runCatching { Url(url) }.getOrNull() ?: return null
-        val source = sourceForPage(parsed) ?: return null
         val path = parsed.encodedPath.trimEnd('/')
+        // The MLWBD landing page links to the actual catalog on Fojik.
+        val source = if (path.isEmpty() && sameWebsiteHost(parsed.host, "mlwbd.is")) {
+            sources.first { it.key == "mlwbd" }
+        } else {
+            sourceForPage(parsed) ?: return null
+        }
         return if (path == source.path.trimEnd('/') || (source.key == "xhamster" && path.isEmpty())) {
             "${source.base}manifest.json"
         } else null
@@ -157,7 +164,7 @@ internal object WebsiteCatalogAddons {
                 "xvideos" -> "${source.origin}/?k=${query.encodeURLParameter()}"
                 "youporn" -> "${source.origin}/search/?query=${query.encodeURLParameter()}"
                 "redtube" -> "${source.origin}/?search=${query.encodeURLParameter()}"
-                "eroticmv", "jennymovies" -> "${source.origin}/?s=${query.encodeURLParameter()}"
+                "eroticmv", "jennymovies", "mlwbd" -> "${source.origin}/?s=${query.encodeURLParameter()}"
                 else -> null
             }
             if (searchPage != null) {
@@ -325,7 +332,8 @@ internal object WebsiteCatalogAddons {
         val previewUrls = if (movieBox) {
             document.select(
                 "video.pc-hero-bg-video, video.pc-hero-bg-video source, " +
-                    ".pc-detail-trailer video, .pc-detail-trailer video source",
+                    ".pc-detail-trailer video, .pc-detail-trailer video source, " +
+                    ".vast-pre-roll video, .vast-pre-roll video source, video.vast-pre-roll__video",
             )
                 .flatMap { element ->
                     listOf("src", "data-src", "data-hls", "data-source").map(element::absUrl)
