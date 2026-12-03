@@ -15,6 +15,16 @@ import kotlinx.serialization.json.*
 
 internal const val currentWebsiteVideo = """
 (function findVideo(w) {
+  if (w.location.hostname === 'moviebox01.com' || w.location.hostname === 'www.moviebox01.com') {
+    if (!/^\/movies\/[^/]+\/?$/i.test(w.location.pathname)) return '';
+    const previews = '.pc-hero-bg-video, .pc-detail-trailer, .vast-pre-roll, .vast-pre-roll__video';
+    const video = Array.from(w.document.querySelectorAll('video.art-video')).find(v =>
+      !v.closest(previews) && !v.paused && !v.ended && v.readyState >= 2 &&
+      Number.isFinite(v.duration) && v.duration > 0 && !v.mediaKeys && !v.webkitKeys &&
+      /^https:\/\//i.test(v.currentSrc));
+    return video ? JSON.stringify([video.currentSrc, w.location.href]) : '';
+  }
+
   // --- 1. AD BLOCKING & POPUP KILLER ---
   try {
     w.open = function() { return null; }; // Kill popups
@@ -121,15 +131,6 @@ internal fun WebsitePlayerDialog(
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize()) {
-            if (autoHandoff && pending != null && message.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(16.dp))
-                        Text("Extracting video from website...")
-                    }
-                }
-            } else {
             Column(Modifier.safeDrawingPadding()) {
                 Row {
                     TextButton(onClick = onClose) { Text("Close") }
@@ -176,7 +177,6 @@ internal fun WebsitePlayerDialog(
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     ) { Text("Download") }
                 }
-            }
             }
         }
     }
