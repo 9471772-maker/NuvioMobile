@@ -47,7 +47,7 @@ internal object WebsiteCatalogAddons {
         val origin = "https://$host"
         val prefix = "$key:"
         val catalogId = if (key == "krx18") "philippines-18" else "website"
-        val addonId = if (key == "krx18") "app.nuvio.website.krx18.philippines" else "app.nuvio.website.$key"
+        val addonId = if (key == "krx18") "app.nuvio.website.krx18.philippines" else if (key == "jvplayer" && path.startsWith("/f/")) "app.nuvio.website.jvplayer.${path.trimEnd('/').substringAfterLast('/')}" else "app.nuvio.website.$key"
 
         fun itemId(path: String): String =
             prefix + if (key == "krx18") path.removePrefix("/movies/") else path
@@ -57,7 +57,7 @@ internal object WebsiteCatalogAddons {
             val suffix = id.removePrefix(prefix)
             val path = if (key == "krx18") "/movies/$suffix" else suffix
             if (!itemPath.matches(path)) return null
-            return origin + path + if (key in setOf("moviebox", "badnews", "xvideos", "redtube")) "" else "/"
+            return origin + path + if (key in setOf("moviebox", "badnews", "xvideos", "redtube", "jvplayer")) "" else "/"
         }
     }
 
@@ -98,13 +98,22 @@ internal object WebsiteCatalogAddons {
     private val xvideosPlayerSource = Regex("""\bhtml5player\.setVideo(?:HLS|Url(?:High|Low))\s*\(\s*["'](https://[^"'\s\\]+)["']""")
     private val counterOnly = Regex("[\\d\\s.,:%]+")
 
+    private val jvFolder = Regex("/f/[a-zA-Z0-9]+")
+
+    private fun sourceForPage(url: Url): Source? {
+        val source = sources.firstOrNull { sameWebsiteHost(url.host, it.host) } ?: return null
+        if (source.key != "jvplayer") return source
+        val folder = url.encodedPath.split('/').drop(1).take(2).joinToString("/", prefix = "/")
+        return if (jvFolder.matches(folder)) source.copy(url = source.origin + folder) else source
+    }
+
     fun manifestForSource(url: String): String? {
         val parsed = runCatching { Url(url) }.getOrNull() ?: return null
-        return sources.firstOrNull { source ->
-            sameWebsiteHost(parsed.host, source.host) &&
-                (parsed.encodedPath.trimEnd('/') == source.path.trimEnd('/') ||
-                    (source.key == "xhamster" && parsed.encodedPath.trimEnd('/').isEmpty()))
-        }?.let { "${it.base}manifest.json" }
+        val source = sourceForPage(parsed) ?: return null
+        val path = parsed.encodedPath.trimEnd('/')
+        return if (path == source.path.trimEnd('/') || (source.key == "xhamster" && path.isEmpty())) {
+            "${source.base}manifest.json"
+        } else null
     }
 
     /**
@@ -129,17 +138,7 @@ internal object WebsiteCatalogAddons {
 
     suspend fun response(url: String, forceRefresh: Boolean): String? {
         val parsed = runCatching { Url(url) }.getOrNull() ?: return null
-        val source = sources.firstOrNull { sameWebsiteHost(parsed.host, it.host) } ?: return null
-        
-        // Explicit fix for jvplayer folder pages
-        if (source.key == "jvplayer") {
-            if (parsed.encodedPath.endsWith("/manifest.json")) return manifest(source).toString()
-            if (parsed.encodedPath.contains("/f/")) {
-                val html = fetchAddonHttpText(url, forceRefresh)
-                return catalog(source, html, forceRefresh = forceRefresh)
-            }
-        }
-
+        val source = sourceForPage(parsed) ?: return null
         val resource = when {
             parsed.encodedPath.startsWith(source.path) -> parsed.encodedPath.removePrefix(source.path)
             source.key == "xhamster" -> parsed.encodedPath.removePrefix("/")
@@ -566,9 +565,10 @@ internal object WebsiteCatalogAddons {
         if (source.key == "jvplayer") {
             val items = document.select(source.selector).mapNotNull { card ->
                 val anchor = card.selectFirst("a.file-name") ?: return@mapNotNull null
-                val path = runCatching { Url(anchor.absUrl("href")).encodedPath }.getOrNull() ?: return@mapNotNull null
+                val path = itemPath(source, anchor) ?: return@mapNotNull null
                 val title = anchor.attr("title").trim().ifBlank { anchor.text().trim() }
-                val poster = card.selectFirst("img")?.absUrl("src")
+                if (title.isBlank() || (query != null && !matchesWebsiteSearch(query, title))) return@mapNotNull null
+                val poster = cardPoster(card)
                 
                 buildJsonObject {
                     put("id", source.itemId(path))
@@ -578,7 +578,7 @@ internal object WebsiteCatalogAddons {
                 }
             }
             return buildJsonObject {
-                put("metas", buildJsonArray { items.forEach { add(it) } })
+                put("metas", buildJsonArray { items.distinctBy { it["id"] }.forEach { add(it) } })
             }.toString()
         }
 

@@ -36,12 +36,7 @@ internal object CustomAddonDetector {
             return Detection.AddonManifest(address)
         }
 
-        // 2) Explicit check for jvplayer folders
-        if (sourcePath.contains("jvplayer.org/f/")) {
-            return Detection.CatalogSource("https://jvplayer.org/manifest.json")
-        }
-
-        // 3) Known catalog source — exact root, or a deep link into one.
+        // 2) Known catalog source.
         detectCatalogSource(sourcePath)?.let { return Detection.CatalogSource(it) }
 
         // 3) Fallback.
