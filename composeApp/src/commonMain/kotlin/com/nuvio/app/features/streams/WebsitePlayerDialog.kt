@@ -15,6 +15,7 @@ import kotlinx.serialization.json.*
 
 internal const val currentWebsiteVideo = """
 (function findVideo(w) {
+  // 1. Look for standard <video> tags
   const videos = Array.from(w.document.querySelectorAll('video'));
   const previewSelector = '.pc-hero-bg-video, .pc-detail-trailer';
   const previewSources = new Set(videos.filter(v => v.closest(previewSelector)).flatMap(v =>
@@ -22,9 +23,38 @@ internal const val currentWebsiteVideo = """
   const active = videos.find(v =>
     !v.paused && !v.ended && !v.mediaKeys && !v.webkitKeys && !v.closest(previewSelector) && !previewSources.has(v.currentSrc) && /^https:\/\//i.test(v.currentSrc));
   if (active) return JSON.stringify([active.currentSrc, w.location.href]);
-  for (let i = 0; i < w.frames.length; i++) {
-    try { const source = findVideo(w.frames[i]); if (source) return source; } catch (_) {}
+
+  // 2. Look for iframes and try to inject into them
+  const iframes = Array.from(w.document.querySelectorAll('iframe'));
+  for (let frame of iframes) {
+    try {
+      if (frame.contentWindow) {
+        const source = findVideo(frame.contentWindow);
+        if (source) return source;
+      }
+    } catch(e) {}
   }
+
+  // 3. Look for .mp4 or .m3u8 URLs in script tags (e.g., player configs)
+  const scripts = Array.from(w.document.querySelectorAll('script'));
+  for (let script of scripts) {
+    if (script.src) continue;
+    const content = script.textContent || '';
+    const match = content.match(/["'](https?:\/\/[^"']+\.(?:mp4|m3u8)[^"']*)["']/i);
+    if (match && match[1]) {
+      return JSON.stringify([match[1], w.location.href]);
+    }
+  }
+
+  // 4. Look in the global window object for any string that looks like a video URL
+  const windowKeys = Object.keys(w);
+  for (let key of windowKeys) {
+    try {
+      const val = w[key];
+      if (typeof val === 'string' && /^https?:\/\/.*\.(mp4|m3u8)/i.test(val)) return JSON.stringify([val, w.location.href]);
+    } catch(e) {}
+  }
+
   return '';
 })(window)
 """
