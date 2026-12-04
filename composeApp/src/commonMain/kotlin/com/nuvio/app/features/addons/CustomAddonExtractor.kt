@@ -66,10 +66,7 @@ internal object CustomAddonExtractor {
 
         // Directory Indexing Fallback: If no videos found in standard tags, look for a list of links to video files
         if (media.isEmpty()) {
-            val document = Ksoup.parse(html, pageUrl)
-            media = document.select("a[href$=.mp4], a[href$=.m3u8], a[href$=.webm], a[href$=.mkv]")
-                .mapNotNull { it.absUrl("href") }
-                .distinct()
+            media = WebsiteCatalogAddons.directWebsiteMedia(html, pageUrl, includeMediaLinks = true)
         }
         if (media.isEmpty()) return null
 
