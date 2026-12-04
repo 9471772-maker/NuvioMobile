@@ -325,21 +325,24 @@ internal object WebsiteCatalogAddons {
         null
     }
 
-    internal fun directWebsiteMedia(html: String, itemUrl: String): List<String> {
+    private const val nonContentMediaSelector =
+        ".pc-hero-bg-video, .pc-detail-trailer, .vast-pre-roll, .vast-pre-roll__video, " +
+            ".vjs-ad-playing, .jw-state-playing.jw-flag-ads, [data-ad], [data-trailer]"
+
+    internal fun directWebsiteMedia(
+        html: String,
+        itemUrl: String,
+        includeMediaLinks: Boolean = false,
+    ): List<String> {
         val document = Ksoup.parse(html, itemUrl)
         val host = Url(itemUrl).host
-        val movieBox = host == "moviebox01.com"
-        val previewUrls = if (movieBox) {
-            document.select(
-                "video.pc-hero-bg-video, video.pc-hero-bg-video source, " +
-                    ".pc-detail-trailer video, .pc-detail-trailer video source, " +
-                    ".vast-pre-roll video, .vast-pre-roll video source, video.vast-pre-roll__video",
-            )
-                .flatMap { element ->
-                    listOf("src", "data-src", "data-hls", "data-source").map(element::absUrl)
-                }
-                .filter(String::isNotBlank).toSet()
-        } else emptySet()
+        val movieBox = sameWebsiteHost(host, "moviebox01.com")
+        val previewUrls = document.select(nonContentMediaSelector)
+            .flatMap { element -> listOf(element) + element.select("video, source, a[href], link[href]") }
+            .flatMap { element ->
+                listOf("src", "data-src", "data-hls", "data-source", "href").map(element::absUrl)
+            }
+            .filter(String::isNotBlank).toSet()
         val directUrls = buildList {
             if (movieBox) {
                 document.selectFirst("script#__NUXT_DATA__")?.let { script ->
@@ -368,6 +371,9 @@ internal object WebsiteCatalogAddons {
             for (element in document.select("link[rel=preload][as=video][href], a[href$=.m3u8], a[href$=.mp4]")) {
                 add(element.absUrl("href") to element.attr("type"))
             }
+            if (includeMediaLinks) {
+                for (link in document.select("a[href]")) add(link.absUrl("href") to "")
+            }
             for (script in document.select("script:not([src])")) {
                 val config = script.data().replace("\\/", "/")
                 if (host == "www.xvideos.com") {
@@ -391,6 +397,7 @@ internal object WebsiteCatalogAddons {
             if (candidate in previewUrls) return@mapNotNull null
             if (!candidate.startsWith("https://", ignoreCase = true)) return@mapNotNull null
             val url = runCatching { Url(candidate) }.getOrNull() ?: return@mapNotNull null
+            if (url.host.isBlank() || url.user != null || url.password != null) return@mapNotNull null
             val format = url.encodedPath.substringAfterLast('.').lowercase()
             val mime = declaredType.substringBefore(';').trim().lowercase()
             candidate.takeIf {
