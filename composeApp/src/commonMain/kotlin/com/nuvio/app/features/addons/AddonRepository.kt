@@ -292,7 +292,13 @@ object AddonRepository {
 
         val address = websiteUrl.trim()
 
-        if (!directVideo) {
+        val directMedia = directVideo || runCatching {
+            io.ktor.http.Url(address).encodedPath.lowercase().let {
+                it.endsWith(".mp4") || it.endsWith(".m3u8")
+            } && address.startsWith("https://")
+        }.getOrDefault(false)
+
+        if (!directMedia) {
             when (val detection = CustomAddonDetector.detect(address)) {
                 is CustomAddonDetector.Detection.AddonManifest ->
                     return addAddon(detection.manifestUrl)
@@ -339,7 +345,7 @@ object AddonRepository {
         val manifestUrl = CustomAddonManifest.manifestUrl(id)
 
         return try {
-            val payload = CustomAddonManifest.generate(id, name, websiteUrl, directVideo, posterUrl)
+            val payload = CustomAddonManifest.generate(id, name, websiteUrl, directMedia, posterUrl)
 
             val manifest = AddonManifestParser.parse(
                 manifestUrl = manifestUrl,
