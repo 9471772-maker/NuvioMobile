@@ -25,57 +25,20 @@ internal const val currentWebsiteVideo = """
     return video ? JSON.stringify([video.currentSrc, w.location.href]) : '';
   }
 
-  // --- 1. AD BLOCKING & POPUP KILLER ---
-  try {
-    w.open = function() { return null; }; // Kill popups
-    w.alert = function() { return true; };
-    w.confirm = function() { return true; };
-    
-    // Hide common ad containers every 500ms
-    setInterval(() => {
-      const ads = w.document.querySelectorAll('[id*="ad"], [class*="ad"], [class*="popup"], [id*="popup"], .overlay');
-      ads.forEach(el => el.style.display = 'none');
-    }, 500);
-  } catch(e) {}
-
-  // --- 2. DEEP VIDEO SEARCH ---
-  // Look for standard <video> tags
-  const videos = Array.from(w.document.querySelectorAll('video'));
-  const active = videos.find(v => !v.paused && !v.ended && v.currentSrc && /^https:\/\//i.test(v.currentSrc));
+  const ads = '.vast-pre-roll, .vast-pre-roll__video, .vjs-ad-playing, .jw-flag-ads, [data-ad], [data-trailer]';
+  const active = Array.from(w.document.querySelectorAll('video')).find(v =>
+    !v.closest(ads) && !v.paused && !v.ended && v.readyState >= 2 &&
+    !v.mediaKeys && !v.webkitKeys && /^https:\/\//i.test(v.currentSrc));
   if (active) return JSON.stringify([active.currentSrc, w.location.href]);
 
-  // Look in iframes
-  const iframes = Array.from(w.document.querySelectorAll('iframe'));
-  for (let frame of iframes) {
+  for (const frame of w.document.querySelectorAll('iframe')) {
+    if (frame.closest(ads)) continue;
     try {
       if (frame.contentWindow) {
         const source = findVideo(frame.contentWindow);
         if (source) return source;
       }
-    } catch(e) {}
-  }
-
-  // Look in script tags (Regex for .mp4, .m3u8, or 'file:' configs)
-  const scripts = Array.from(w.document.querySelectorAll('script'));
-  for (let script of scripts) {
-    if (script.src) continue;
-    const content = script.textContent || '';
-    // Look for direct URLs
-    const match = content.match(/["'](https?:\/\/[^"']+\.(?:mp4|m3u8)[^"']*)["']/i);
-    if (match && match[1]) return JSON.stringify([match[1], w.location.href]);
-    
-    // Look for player config objects (e.g., file: "https://...")
-    const fileMatch = content.match(/file\s*:\s*["'](https?:\/\/[^"']+)["']/i);
-    if (fileMatch && fileMatch[1]) return JSON.stringify([fileMatch[1], w.location.href]);
-  }
-
-  // Look in the global window object for any string that looks like a video URL
-  const windowKeys = Object.keys(w);
-  for (let key of windowKeys) {
-    try {
-      const val = w[key];
-      if (typeof val === 'string' && /^https?:\/\/.*\.(mp4|m3u8)/i.test(val)) return JSON.stringify([val, w.location.href]);
-    } catch(e) {}
+    } catch (_) {}
   }
 
   return '';
