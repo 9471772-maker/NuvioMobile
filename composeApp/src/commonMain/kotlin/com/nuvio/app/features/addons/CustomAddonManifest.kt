@@ -62,6 +62,8 @@ internal object CustomAddonManifest {
             val name = definition["name"]?.jsonPrimitive?.contentOrNull ?: "Custom video"
             val poster = definition["_poster"]?.jsonPrimitive?.contentOrNull
                 ?.takeIf { it.startsWith("https://") }
+            val page = definition["_pageUrl"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.startsWith("https://") }
             val itemId = "customvideo:$id"
             val meta = buildJsonObject {
                 put("id", itemId)
@@ -87,6 +89,13 @@ internal object CustomAddonManifest {
                                 addJsonObject {
                                     put("name", "Play in Nuvio")
                                     put("url", url)
+                                    if (page != null && WebsiteCatalogAddons.websiteNeedsReferer(page, url)) {
+                                        put("behaviorHints", buildJsonObject {
+                                            put("proxyHeaders", buildJsonObject {
+                                                put("request", buildJsonObject { put("Referer", page) })
+                                            })
+                                        })
+                                    }
                                 }
                             }
                         })
