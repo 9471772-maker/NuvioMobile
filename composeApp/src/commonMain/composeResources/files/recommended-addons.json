@@ -1,5 +1,17 @@
 [
   {
+    "manifestUrl": "https://jvplayer.org/f/vld2itexvax/manifest.json",
+    "websiteUrl": "https://jvplayer.org/f/vld2itexvax",
+    "manifest": {
+      "name": "JVPlayer Shared Folder",
+      "description": "Browse the videos in this shared JVPlayer folder from Home."
+    },
+    "nsfw": true,
+    "categories": [
+      "JVPlayer Folders"
+    ]
+  },
+  {
     "manifestUrl": "https://caching.stremio.net/publicdomainmovies.now.sh/manifest.json",
     "manifest": {
       "name": "Public Domain Movies",
