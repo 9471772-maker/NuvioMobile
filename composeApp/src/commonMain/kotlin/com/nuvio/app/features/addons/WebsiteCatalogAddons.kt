@@ -47,12 +47,13 @@ internal object WebsiteCatalogAddons {
         val origin = "https://$host"
         val prefix = "$key:"
         val catalogId = if (key == "krx18") "philippines-18" else "website"
-        val isJvVideo = key == "jvplayer" && itemPath.matches(path.trimEnd('/'))
+        val isSharedFolderSource = key == "jvplayer" || key == "detik"
+        val isJvVideo = isSharedFolderSource && itemPath.matches(path.trimEnd('/'))
         val addonId = when {
             key == "krx18" -> "app.nuvio.website.krx18.philippines"
-            isJvVideo -> "app.nuvio.website.jvplayer.video.${path.trimEnd('/').substringAfterLast('/')}"
-            key == "jvplayer" && path.startsWith("/f/") ->
-                "app.nuvio.website.jvplayer.${path.trimEnd('/').substringAfterLast('/')}"
+            isJvVideo -> "app.nuvio.website.$key.video.${path.trimEnd('/').substringAfterLast('/')}"
+            isSharedFolderSource && path.startsWith("/f/") ->
+                "app.nuvio.website.$key.${path.trimEnd('/').substringAfterLast('/')}"
             else -> "app.nuvio.website.$key"
         }
 
@@ -64,7 +65,7 @@ internal object WebsiteCatalogAddons {
             val suffix = id.removePrefix(prefix)
             val path = if (key == "krx18") "/movies/$suffix" else suffix
             if (!itemPath.matches(path)) return null
-            return origin + path + if (key in setOf("moviebox", "badnews", "xvideos", "redtube", "jvplayer")) "" else "/"
+            return origin + path + if (key in setOf("moviebox", "badnews", "xvideos", "redtube", "jvplayer", "detik")) "" else "/"
         }
     }
 
@@ -98,7 +99,9 @@ internal object WebsiteCatalogAddons {
         Source("mlwbd", "MLWBD", "https://fojik.site/",
             Regex("/movie/[a-zA-Z0-9_%.-]+"), "a[href*='/movie/']", adult = false),
         Source("jvplayer", "JVPlayer Cloud", "https://jvplayer.org/",
-            Regex("/d/[a-zA-Z0-9]+"), "div.file-grid article.drive-file-card", adult = true),
+            Regex("/d/[a-zA-Z0-9]+"), "div.file-grid article.drive-file-card"),
+        Source("detik", "Detik Watch", "https://detik.watch/",
+            Regex("/d/[a-zA-Z0-9]+"), "div.file-grid article.drive-file-card"),
     )
     private const val emptyCatalog = """{"metas":[]}"""
     private val itemResource = Regex("(meta|stream)/movie/([^/]+)\\.json")
@@ -111,7 +114,7 @@ internal object WebsiteCatalogAddons {
 
     private fun sourceForPage(url: Url): Source? {
         val source = sources.firstOrNull { sameWebsiteHost(url.host, it.host) } ?: return null
-        if (source.key != "jvplayer") return source
+        if (!source.isSharedFolderSource) return source
         val sharePath = "/" + url.encodedPath.removePrefix("/").split('/').take(2).joinToString("/")
         return if (jvSharePath.matches(sharePath)) source.copy(url = source.origin + sharePath) else source
     }
@@ -127,7 +130,7 @@ internal object WebsiteCatalogAddons {
         }
         val sourcePath = source.path.trimEnd('/')
         return if (path == sourcePath ||
-            (source.key == "jvplayer" && path == "$sourcePath/manifest.json") ||
+            (source.isSharedFolderSource && path == "$sourcePath/manifest.json") ||
             (source.key == "xhamster" && path.isEmpty())
         ) {
             "${source.base}manifest.json"
@@ -235,7 +238,7 @@ internal object WebsiteCatalogAddons {
     internal const val sitePlayerName = "Play website video inside Nuvio"
 
     internal fun supportsSitePlayer(url: String): Boolean =
-        sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer") &&
+        sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer", "detik") &&
             url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
 
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
@@ -309,21 +312,22 @@ internal object WebsiteCatalogAddons {
     }
 
     private suspend fun playableWebsiteMedia(html: String, page: String): List<String> =
-        directWebsiteMedia(html, page).filter { candidate ->
-            if (Url(candidate).host != "gvideo.eporner.com") return@filter true
-            try {
-                val response = httpRequestRaw("HEAD", candidate, mapOf("Referer" to page), "")
-                val type = response.headers.entries.firstOrNull {
-                    it.key.equals("Content-Type", ignoreCase = true)
-                }?.value.orEmpty()
-                response.status == 405 || response.status == 501 ||
-                    (response.status in 200..299 && !type.startsWith("text/html", ignoreCase = true))
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                true // Some media endpoints support only GET.
+        directWebsiteMedia(html, page, includeMediaLinks = sourceForPage(Url(page))?.isSharedFolderSource == true)
+            .filter { candidate ->
+                if (Url(candidate).host != "gvideo.eporner.com") return@filter true
+                try {
+                    val response = httpRequestRaw("HEAD", candidate, mapOf("Referer" to page), "")
+                    val type = response.headers.entries.firstOrNull {
+                        it.key.equals("Content-Type", ignoreCase = true)
+                    }?.value.orEmpty()
+                    response.status == 405 || response.status == 501 ||
+                        (response.status in 200..299 && !type.startsWith("text/html", ignoreCase = true))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    true // Some media endpoints support only GET.
+                }
             }
-        }
 
     private suspend fun fetchPlayerPage(url: String, referer: String? = null): String? = try {
         httpGetTextWithHeaders(url, buildMap {
@@ -570,9 +574,58 @@ internal object WebsiteCatalogAddons {
         return response.body
     }
 
-    internal fun jvPlayerCatalog(document: Element, query: String? = null): String {
-        val source = sources.first { it.key == "jvplayer" }
-        val items = document.select(source.selector).mapNotNull { card ->
+    private suspend fun sharedFolderCatalog(
+        source: Source,
+        document: Element,
+        query: String?,
+        forceRefresh: Boolean,
+    ): String {
+        val childPaths = linkedSetOf(source.path.trimEnd('/'))
+        val pending = ArrayDeque<String>()
+        fun enqueueFolders(folder: Element) {
+            for (anchor in folder.select("a.folder-chip[href]")) {
+                val url = runCatching { Url(anchor.absUrl("href")) }.getOrNull() ?: continue
+                val path = url.encodedPath.trimEnd('/')
+                if (childPaths.size >= 25) break
+                if (sameWebsiteHost(url.host, source.host) && path.startsWith("/f/") &&
+                    jvSharePath.matches(path) && childPaths.add(path)
+                ) pending.addLast(path)
+            }
+        }
+
+        val items = sharedFolderItems(source, document).toMutableList()
+        enqueueFolders(document)
+        var firstError: Exception? = null
+        withTimeoutOrNull(15_000) {
+            while (pending.isNotEmpty() && items.size < 250) {
+                val page = source.origin + pending.removeFirst()
+                val child = try {
+                    Ksoup.parse(fetchWebsiteCatalogHtml(source, page, forceRefresh), page)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (firstError == null) firstError = error
+                    continue
+                }
+                items += sharedFolderItems(source, child)
+                enqueueFolders(child)
+            }
+        }
+        if (items.isEmpty()) {
+            firstError?.let { throw it }
+            error("${source.name} did not return any recognizable video cards.")
+        }
+        return buildJsonObject {
+            put("metas", buildJsonArray {
+                for (item in items.distinctBy { it["id"] }.take(250)) {
+                    if (query == null || matchesWebsiteSearch(query, item.text("name").orEmpty())) add(item)
+                }
+            })
+        }.toString()
+    }
+
+    private fun sharedFolderItems(source: Source, document: Element): List<JsonObject> =
+        document.select(source.selector).mapNotNull { card ->
             val links = card.select("a[href]")
             val anchor = card.selectFirst("a.file-name[href]") ?: links.firstOrNull() ?: return@mapNotNull null
             val path = itemPath(source, anchor) ?: return@mapNotNull null
@@ -585,16 +638,7 @@ internal object WebsiteCatalogAddons {
                 put("name", title)
                 cardPoster(card)?.let { put("poster", it) }
             }
-        }.distinctBy { it["id"] }
-        check(items.isNotEmpty()) { "JVPlayer did not return any recognizable video cards." }
-        return buildJsonObject {
-            put("metas", buildJsonArray {
-                for (item in items) {
-                    if (query == null || matchesWebsiteSearch(query, item.text("name").orEmpty())) add(item)
-                }
-            })
-        }.toString()
-    }
+        }
 
     private suspend fun catalog(
         source: Source,
@@ -607,7 +651,7 @@ internal object WebsiteCatalogAddons {
         if (source.isJvVideo) {
             val title = document.selectFirst("meta[property=og:title]")?.attr("content")
                 ?.trim()?.takeIf(String::isNotEmpty)
-                ?: document.title().trim().ifBlank { "JVPlayer Video" }
+                ?: document.title().trim().ifBlank { "${source.name} Video" }
             val poster = detailPoster(document)
                 ?: document.selectFirst("img.thumbnail[src]")?.absUrl("src")?.takeIf(String::isNotBlank)
             return buildJsonObject {
@@ -621,7 +665,7 @@ internal object WebsiteCatalogAddons {
                 })
             }.toString()
         }
-        if (source.key == "jvplayer") return jvPlayerCatalog(document, query)
+        if (source.isSharedFolderSource) return sharedFolderCatalog(source, document, query, forceRefresh)
         val cardPosters = document.select("a[href]").mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val poster = cardPoster(anchor) ?: return@mapNotNull null
