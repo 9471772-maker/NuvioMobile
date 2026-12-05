@@ -7,6 +7,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
+    @Test
+    fun jvPlayerShareLinksResolveToTheirOwnAddons() {
+        for (path in listOf("/f/example123", "/d/example123")) {
+            val manifest = "https://jvplayer.org$path/manifest.json"
+            assertEquals(manifest, WebsiteCatalogAddons.manifestForSource("https://jvplayer.org$path/"))
+            assertEquals(manifest, WebsiteCatalogAddons.manifestForSource("https://www.jvplayer.org$path/manifest.json"))
+            assertEquals(CustomAddonDetector.Detection.CatalogSource(manifest),
+                CustomAddonDetector.detect("https://jvplayer.org$path?from=share"))
+        }
+        assertTrue(WebsiteCatalogAddons.supportsSitePlayer("https://jvplayer.org/d/example123"))
+        assertFalse(WebsiteCatalogAddons.supportsSitePlayer("https://jvplayer.org/f/example123"))
+        assertFalse(WebsiteCatalogAddons.supportsSitePlayer("https://jvplayer.org.example/d/example123"))
+    }
+
 
     @Test
     fun websiteCardSupportsAdditionalPosterAttributes() {
