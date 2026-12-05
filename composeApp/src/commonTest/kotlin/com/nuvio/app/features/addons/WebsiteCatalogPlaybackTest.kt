@@ -8,6 +8,19 @@ import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
     @Test
+    fun detikShareLinksInstallAndExposePublicMedia() {
+        val folder = "https://detik.watch/f/example123"
+        val video = "https://detik.watch/d/example123"
+        assertEquals("$folder/manifest.json", WebsiteCatalogAddons.manifestForSource(folder))
+        assertEquals("$video/manifest.json", WebsiteCatalogAddons.manifestForSource(video))
+        assertTrue(WebsiteCatalogAddons.supportsSitePlayer(video))
+        assertFalse(WebsiteCatalogAddons.supportsSitePlayer(folder))
+        val html = """<a href="/storage/sample.mp4?token=abc">Video</a>"""
+        assertEquals(listOf("https://detik.watch/storage/sample.mp4?token=abc"),
+            WebsiteCatalogAddons.directWebsiteMedia(html, video, includeMediaLinks = true))
+    }
+
+    @Test
     fun jvPlayerShareLinksResolveToTheirOwnAddons() {
         for (path in listOf("/f/example123", "/d/example123")) {
             val manifest = "https://jvplayer.org$path/manifest.json"
