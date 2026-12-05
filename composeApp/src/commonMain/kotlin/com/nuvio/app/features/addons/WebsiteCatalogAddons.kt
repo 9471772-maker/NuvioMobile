@@ -47,7 +47,14 @@ internal object WebsiteCatalogAddons {
         val origin = "https://$host"
         val prefix = "$key:"
         val catalogId = if (key == "krx18") "philippines-18" else "website"
-        val addonId = if (key == "krx18") "app.nuvio.website.krx18.philippines" else if (key == "jvplayer" && path.startsWith("/f/")) "app.nuvio.website.jvplayer.${path.trimEnd('/').substringAfterLast('/')}" else "app.nuvio.website.$key"
+        val isJvVideo = key == "jvplayer" && itemPath.matches(path.trimEnd('/'))
+        val addonId = when {
+            key == "krx18" -> "app.nuvio.website.krx18.philippines"
+            isJvVideo -> "app.nuvio.website.jvplayer.video.${path.trimEnd('/').substringAfterLast('/')}"
+            key == "jvplayer" && path.startsWith("/f/") ->
+                "app.nuvio.website.jvplayer.${path.trimEnd('/').substringAfterLast('/')}"
+            else -> "app.nuvio.website.$key"
+        }
 
         fun itemId(path: String): String =
             prefix + if (key == "krx18") path.removePrefix("/movies/") else path
@@ -100,13 +107,13 @@ internal object WebsiteCatalogAddons {
     private val xvideosPlayerSource = Regex("""\bhtml5player\.setVideo(?:HLS|Url(?:High|Low))\s*\(\s*["'](https://[^"'\s\\]+)["']""")
     private val counterOnly = Regex("[\\d\\s.,:%]+")
 
-    private val jvFolder = Regex("/f/[a-zA-Z0-9]+")
+    private val jvSharePath = Regex("/(?:f|d)/[a-zA-Z0-9]+")
 
     private fun sourceForPage(url: Url): Source? {
         val source = sources.firstOrNull { sameWebsiteHost(url.host, it.host) } ?: return null
         if (source.key != "jvplayer") return source
-        val folder = url.encodedPath.split('/').drop(1).take(2).joinToString("/", prefix = "/")
-        return if (jvFolder.matches(folder)) source.copy(url = source.origin + folder) else source
+        val sharePath = "/" + url.encodedPath.removePrefix("/").split('/').take(2).joinToString("/")
+        return if (jvSharePath.matches(sharePath)) source.copy(url = source.origin + sharePath) else source
     }
 
     fun manifestForSource(url: String): String? {
@@ -118,7 +125,11 @@ internal object WebsiteCatalogAddons {
         } else {
             sourceForPage(parsed) ?: return null
         }
-        return if (path == source.path.trimEnd('/') || (source.key == "xhamster" && path.isEmpty())) {
+        val sourcePath = source.path.trimEnd('/')
+        return if (path == sourcePath ||
+            (source.key == "jvplayer" && path == "$sourcePath/manifest.json") ||
+            (source.key == "xhamster" && path.isEmpty())
+        ) {
             "${source.base}manifest.json"
         } else null
     }
@@ -224,7 +235,7 @@ internal object WebsiteCatalogAddons {
     internal const val sitePlayerName = "Play website video inside Nuvio"
 
     internal fun supportsSitePlayer(url: String): Boolean =
-        sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube") &&
+        sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer") &&
             url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
 
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
@@ -593,6 +604,23 @@ internal object WebsiteCatalogAddons {
         forceRefresh: Boolean = false,
     ): String {
         val document = Ksoup.parse(html, page)
+        if (source.isJvVideo) {
+            val title = document.selectFirst("meta[property=og:title]")?.attr("content")
+                ?.trim()?.takeIf(String::isNotEmpty)
+                ?: document.title().trim().ifBlank { "JVPlayer Video" }
+            val poster = detailPoster(document)
+                ?: document.selectFirst("img.thumbnail[src]")?.absUrl("src")?.takeIf(String::isNotBlank)
+            return buildJsonObject {
+                put("metas", buildJsonArray {
+                    if (query == null || matchesWebsiteSearch(query, title)) addJsonObject {
+                        put("id", source.itemId(source.path.trimEnd('/')))
+                        put("type", "movie")
+                        put("name", title)
+                        poster?.let { put("poster", it) }
+                    }
+                })
+            }.toString()
+        }
         if (source.key == "jvplayer") return jvPlayerCatalog(document, query)
         val cardPosters = document.select("a[href]").mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
