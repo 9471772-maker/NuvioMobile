@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.*
@@ -16,7 +18,17 @@ internal actual fun WebsitePlayerView(page: String, request: Int, modifier: Modi
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            webViewClient = WebViewClient()
+            webViewClient = if (usesSharedFolderAdFilter(page)) {
+                object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                        val host = request.url.host.orEmpty().lowercase()
+                        if (host == sharedFolderAdDomain || host.endsWith(".$sharedFolderAdDomain")) {
+                            return WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream())
+                        }
+                        return super.shouldInterceptRequest(view, request)
+                    }
+                }
+            } else WebViewClient()
             loadUrl(page)
             view = this
         }
