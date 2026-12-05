@@ -13,6 +13,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.*
 
+internal fun usesSharedFolderAdFilter(page: String): Boolean =
+    runCatching { Url(page).host.lowercase().removePrefix("www.") }.getOrNull() in
+        setOf("jvplayer.org", "detik.watch")
+
+internal const val sharedFolderAdDomain = "ragtagscanella.com"
+
 internal const val currentWebsiteVideo = """
 (function findVideo(w) {
   if (w.location.hostname === 'moviebox01.com' || w.location.hostname === 'www.moviebox01.com') {
