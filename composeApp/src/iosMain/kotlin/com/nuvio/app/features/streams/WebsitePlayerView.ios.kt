@@ -7,6 +7,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import platform.CoreGraphics.CGRectZero
 import platform.Foundation.*
+import platform.WebKit.WKContentRuleListStore
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 
@@ -20,8 +21,30 @@ internal actual fun WebsitePlayerView(page: String, request: Int, modifier: Modi
     }
     UIKitView(factory = { view }, modifier = modifier)
     DisposableEffect(view) {
-        NSURL.URLWithString(page)?.let { view.loadRequest(NSURLRequest.requestWithURL(it)) }
-        onDispose { view.stopLoading() }
+        var disposed = false
+        val address = NSURL.URLWithString(page)
+        if (address != null) {
+            val pageRequest = NSURLRequest.requestWithURL(address)
+            if (usesSharedFolderAdFilter(page)) {
+                val rules = """[{"trigger":{"url-filter":".*","if-domain":["*$sharedFolderAdDomain"]},"action":{"type":"block"}}]"""
+                WKContentRuleListStore.defaultStore().compileContentRuleListForIdentifier(
+                    "NuvioSharedFolderAds",
+                    encodedContentRuleList = rules,
+                    completionHandler = { ruleList, _ ->
+                        if (!disposed) {
+                            ruleList?.let { view.configuration.userContentController.addContentRuleList(it) }
+                            view.loadRequest(pageRequest)
+                        }
+                    },
+                )
+            } else {
+                view.loadRequest(pageRequest)
+            }
+        }
+        onDispose {
+            disposed = true
+            view.stopLoading()
+        }
     }
     LaunchedEffect(request) {
         if (request > 0) view.evaluateJavaScript(currentWebsiteVideo) { value, _ ->
