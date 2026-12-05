@@ -25,9 +25,10 @@ internal actual fun WebsitePlayerView(page: String, request: Int, modifier: Modi
         val address = NSURL.URLWithString(page)
         if (address != null) {
             val pageRequest = NSURLRequest.requestWithURL(address)
-            if (usesSharedFolderAdFilter(page)) {
+            val ruleStore = if (usesSharedFolderAdFilter(page)) WKContentRuleListStore.defaultStore() else null
+            if (ruleStore != null) {
                 val rules = """[{"trigger":{"url-filter":".*","if-domain":["*$sharedFolderAdDomain"]},"action":{"type":"block"}}]"""
-                WKContentRuleListStore.defaultStore().compileContentRuleListForIdentifier(
+                ruleStore.compileContentRuleListForIdentifier(
                     "NuvioSharedFolderAds",
                     encodedContentRuleList = rules,
                     completionHandler = { ruleList, _ ->
