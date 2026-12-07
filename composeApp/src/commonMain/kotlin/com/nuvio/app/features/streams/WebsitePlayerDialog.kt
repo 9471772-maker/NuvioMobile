@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.nuvio.app.features.addons.WebsiteCatalogAddons
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -21,6 +22,18 @@ internal const val sharedFolderAdDomain = "ragtagscanella.com"
 
 internal const val currentWebsiteVideo = """
 (function findVideo(w) {
+  if (w.location.hostname === 'web.flix.quest') {
+    if (!/^\/watch\/(?:movie\/\d+|tv\/\d+\/\d+\/\d+)\/?${"$"}/.test(w.location.pathname)) return '';
+    const video = Array.from(w.document.querySelectorAll('video')).find(v => {
+      if (v.paused || v.ended || v.readyState < 2 || v.mediaKeys || v.webkitKeys ||
+          v.crossOrigin === 'use-credentials' || !/^https:\/\//i.test(v.currentSrc)) return false;
+      const mediaUrl = new URL(v.currentSrc);
+      return !/(^|\.)flix\.quest${"$"}/i.test(mediaUrl.hostname) &&
+          /\.(?:mp4|m4v|mov|m3u8|mpd|webm)${"$"}/i.test(mediaUrl.pathname);
+    });
+    return video ? JSON.stringify([video.currentSrc, w.location.href]) : '';
+  }
+
   if (w.location.hostname === 'moviebox01.com' || w.location.hostname === 'www.moviebox01.com') {
     if (!/^\/movies\/[^/]+\/?$/i.test(w.location.pathname)) return '';
     const previews = '.pc-hero-bg-video, .pc-detail-trailer, .vast-pre-roll, .vast-pre-roll__video';
@@ -60,11 +73,12 @@ internal fun WebsitePlayerDialog(
     onDownload: (String, String) -> String,
     onNative: (String, String) -> Unit,
 ) {
+    val flixQuest = WebsiteCatalogAddons.isFlixQuestPlayerPage(page)
     var request by remember(page) { mutableStateOf(0) }
     var pending by remember(page) { mutableStateOf<WebsiteVideoAction?>(null) }
     var message by remember(page) { mutableStateOf("") }
     var handedOff by remember(page) { mutableStateOf(false) }
-    var autoHandoff by remember(page) { mutableStateOf(true) }
+    var autoHandoff by remember(page) { mutableStateOf(!flixQuest) }
 
     LaunchedEffect(page, autoHandoff) {
         if (!autoHandoff) return@LaunchedEffect
@@ -103,7 +117,7 @@ internal fun WebsitePlayerDialog(
             Column(Modifier.safeDrawingPadding()) {
                 Row {
                     TextButton(onClick = onClose) { Text("Close") }
-                    TextButton(onClick = {
+                    if (!flixQuest) TextButton(onClick = {
                         autoHandoff = !autoHandoff
                         message = ""
                     }) {
@@ -128,7 +142,11 @@ internal fun WebsitePlayerDialog(
                         val referer = value(1)
                         if (media == null || referer == null) {
                             if (action == WebsiteVideoAction.Play || action == WebsiteVideoAction.Download) {
-                                message = "Start the film on the page. Nuvio needs a direct video link to play or download it."
+                                message = if (flixQuest) {
+                                    "This film uses the FlixQuest player. You can continue watching here."
+                                } else {
+                                    "Start the film on the page. Nuvio needs a direct video link to play or download it."
+                                }
                             }
                         } else when (action) {
                             WebsiteVideoAction.Download -> message = onDownload(media, referer)
@@ -141,7 +159,7 @@ internal fun WebsitePlayerDialog(
                             null -> Unit
                         }
                     }
-                    ExtendedFloatingActionButton(
+                    if (!flixQuest) ExtendedFloatingActionButton(
                         onClick = { requestVideo(WebsiteVideoAction.Download) },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     ) { Text("Download") }
