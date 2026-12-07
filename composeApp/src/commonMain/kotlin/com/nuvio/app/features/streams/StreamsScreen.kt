@@ -235,10 +235,17 @@ fun StreamsScreen(
 
     var siteStream by remember(videoId) { mutableStateOf<StreamItem?>(null) }
     val selectStream: (StreamItem, Long?, Float?) -> Unit = { stream, position, fraction ->
-        val page = stream.externalUrl
-        if (page != null && stream.name == WebsiteCatalogAddons.sitePlayerName &&
-            WebsiteCatalogAddons.supportsSitePlayer(page)) {
-            siteStream = stream
+        val playerPage = stream.externalUrl?.let { page ->
+            when {
+                stream.name == WebsiteCatalogAddons.sitePlayerName &&
+                    WebsiteCatalogAddons.supportsSitePlayer(page) -> page
+                stream.url.isNullOrBlank() && stream.infoHash.isNullOrBlank() && stream.clientResolve == null ->
+                    WebsiteCatalogAddons.flixQuestCatalogPlayerPage(page)
+                else -> null
+            }
+        }
+        if (playerPage != null) {
+            siteStream = stream.copy(externalUrl = playerPage)
         } else {
             onStreamSelected(stream, position, fraction)
         }

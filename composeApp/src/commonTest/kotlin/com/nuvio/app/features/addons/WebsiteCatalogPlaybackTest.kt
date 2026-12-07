@@ -8,6 +8,20 @@ import kotlin.test.assertTrue
 
 class WebsiteCatalogPlaybackTest {
     @Test
+    fun flixQuestCatalogLinksOpenTheCorrectWebsitePlayer() {
+        val origin = "https://web.flix.quest"
+        assertEquals("$origin/watch/movie/37958",
+            WebsiteCatalogAddons.flixQuestCatalogPlayerPage("$origin/movie/37958"))
+        val episode = "$origin/watch/tv/33238/2/7"
+        assertEquals(episode, WebsiteCatalogAddons.flixQuestCatalogPlayerPage(episode))
+        assertEquals("$origin/tv/33238", WebsiteCatalogAddons.flixQuestCatalogPlayerPage("$origin/tv/33238"))
+        for (url in listOf("$origin/movies", "$origin/watch/tv/33238", "$origin/movie/title",
+            "https://web.flix.quest.example/movie/37958", "http://web.flix.quest/movie/37958")) {
+            assertEquals(null, WebsiteCatalogAddons.flixQuestCatalogPlayerPage(url))
+        }
+    }
+
+    @Test
     fun detikShareLinksInstallAndExposePublicMedia() {
         val folder = "https://detik.watch/f/example123"
         val video = "https://detik.watch/d/example123"

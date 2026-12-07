@@ -251,6 +251,17 @@ internal object WebsiteCatalogAddons {
         return runCatching { flixQuestPlayerPath.matches(Url(url).encodedPath.trimEnd('/')) }.getOrDefault(false)
     }
 
+    // A remote catalog may label the same FlixQuest title "Open on website".
+    // Promote only known title/player routes, not arbitrary addon webpages.
+    internal fun flixQuestCatalogPlayerPage(url: String): String? {
+        if (isFlixQuestPlayerPage(url)) return url
+        val origin = "https://web.flix.quest"
+        if (!url.startsWith("$origin/")) return null
+        val path = runCatching { Url(url).encodedPath.trimEnd('/') }.getOrNull() ?: return null
+        if (!Regex("/movie/[0-9]+").matches(path)) return null
+        return "$origin/watch" + url.removePrefix(origin)
+    }
+
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
         !(Url(page).host == "bad.news" && Url(media).host == "video.twimg.com")
 

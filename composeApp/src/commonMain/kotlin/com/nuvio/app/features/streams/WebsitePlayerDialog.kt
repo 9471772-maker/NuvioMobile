@@ -24,14 +24,24 @@ internal const val currentWebsiteVideo = """
 (function findVideo(w) {
   if (w.location.hostname === 'web.flix.quest') {
     if (!/^\/watch\/(?:movie\/\d+|tv\/\d+\/\d+\/\d+)\/?${"$"}/.test(w.location.pathname)) return '';
-    const video = Array.from(w.document.querySelectorAll('video')).find(v => {
-      if (v.paused || v.ended || v.readyState < 2 || v.mediaKeys || v.webkitKeys ||
-          v.crossOrigin === 'use-credentials' || !/^https:\/\//i.test(v.currentSrc)) return false;
-      const mediaUrl = new URL(v.currentSrc);
-      return !/(^|\.)flix\.quest${"$"}/i.test(mediaUrl.hostname) &&
-          /\.(?:mp4|m4v|mov|m3u8|mpd|webm)${"$"}/i.test(mediaUrl.pathname);
+    const previews = '.vjs-ad-playing, .jw-flag-ads, .vast-pre-roll, [data-ad], [data-trailer]';
+    const playing = Array.from(w.document.querySelectorAll('video')).filter(v => {
+      if (v.closest(previews) || v.paused || v.ended || v.readyState < 2 || !(v.currentTime > 0)) return false;
+      const rect = v.getBoundingClientRect();
+      const style = w.getComputedStyle(v);
+      return rect.width > 0 && rect.height > 0 &&
+          style.display !== 'none' && style.visibility === 'visible' && Number(style.opacity) > 0;
     });
-    return video ? JSON.stringify([video.currentSrc, w.location.href]) : '';
+    // Treat competing active players as ambiguous. Never substitute another
+    // video's URL when the user's active video is a browser-only stream.
+    if (playing.length !== 1) return '';
+    const video = playing[0];
+    if (video.mediaKeys || video.webkitKeys || video.srcObject || video.crossOrigin === 'use-credentials' ||
+        !/^https:\/\//i.test(video.currentSrc)) return '';
+    const mediaUrl = new URL(video.currentSrc);
+    if (mediaUrl.username || mediaUrl.password || /(^|\.)flix\.quest${"$"}/i.test(mediaUrl.hostname) ||
+        !/\.(?:mp4|m4v|mov|m3u8)${"$"}/i.test(mediaUrl.pathname)) return '';
+    return JSON.stringify([video.currentSrc, w.location.href]);
   }
 
   if (w.location.hostname === 'moviebox01.com' || w.location.hostname === 'www.moviebox01.com') {
@@ -78,18 +88,18 @@ internal fun WebsitePlayerDialog(
     var pending by remember(page) { mutableStateOf<WebsiteVideoAction?>(null) }
     var message by remember(page) { mutableStateOf("") }
     var handedOff by remember(page) { mutableStateOf(false) }
-    var autoHandoff by remember(page) { mutableStateOf(!flixQuest) }
+    var autoHandoff by remember(page) { mutableStateOf(true) }
 
     LaunchedEffect(page, autoHandoff) {
         if (!autoHandoff) return@LaunchedEffect
         // Trigger instantly on open
-        if (pending == null && message.isEmpty() && !handedOff) {
+        if (pending == null && !handedOff) {
             pending = WebsiteVideoAction.AutoPlay
             request++
         }
         while (isActive && !handedOff) {
             delay(1000)
-            if (pending == null && message.isEmpty() && !handedOff) {
+            if (pending == null && !handedOff) {
                 pending = WebsiteVideoAction.AutoPlay
                 request++
             }
@@ -100,14 +110,16 @@ internal fun WebsitePlayerDialog(
         if (pending != null) {
             delay(5000)
             if (pending != null) {
+                val timedOut = pending
                 pending = null
-                autoHandoff = false
-                message = "Video detection timed out. Please try again."
+                if (timedOut != WebsiteVideoAction.AutoPlay) {
+                    message = "Video detection timed out. Please try again."
+                }
             }
         }
     }
     fun requestVideo(action: WebsiteVideoAction) {
-        if (pending != null || handedOff) return
+        if ((pending != null && pending != WebsiteVideoAction.AutoPlay) || handedOff) return
         pending = action
         message = ""
         request++
@@ -117,13 +129,13 @@ internal fun WebsitePlayerDialog(
             Column(Modifier.safeDrawingPadding()) {
                 Row {
                     TextButton(onClick = onClose) { Text("Close") }
-                    if (!flixQuest) TextButton(onClick = {
+                    TextButton(onClick = {
                         autoHandoff = !autoHandoff
                         message = ""
                     }) {
                         Text(if (autoHandoff) "Auto: On" else "Auto: Off")
                     }
-                    TextButton(enabled = pending == null, onClick = { requestVideo(WebsiteVideoAction.Play) }) {
+                    TextButton(enabled = pending == null || pending == WebsiteVideoAction.AutoPlay, onClick = { requestVideo(WebsiteVideoAction.Play) }) {
                         Text("Use Nuvio player")
                     }
                 }
