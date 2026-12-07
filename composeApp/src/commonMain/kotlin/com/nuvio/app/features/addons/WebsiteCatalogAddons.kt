@@ -240,15 +240,27 @@ internal object WebsiteCatalogAddons {
 
     internal const val sitePlayerName = "Play website video inside Nuvio"
 
+    private val flixQuestPlayerPath = Regex("/(?:watch/movie/[0-9]+|watch/tv/[0-9]+/[0-9]+/[0-9]+|tv/[0-9]+)")
+
     internal fun supportsSitePlayer(url: String): Boolean =
-        sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer", "detik") &&
+        isFlixQuestPlayerPage(url) || sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer", "detik") &&
             url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
+
+    internal fun isFlixQuestPlayerPage(url: String): Boolean {
+        if (!url.startsWith("https://web.flix.quest/")) return false
+        return runCatching { flixQuestPlayerPath.matches(Url(url).encodedPath.trimEnd('/')) }.getOrDefault(false)
+    }
 
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
         !(Url(page).host == "bad.news" && Url(media).host == "video.twimg.com")
 
     private suspend fun websiteStreams(itemUrl: String, resolveMedia: Boolean): String {
         val media = linkedMapOf<String, String>()
+        val playerPage = if (itemUrl.startsWith("https://web.flix.quest/movie/")) {
+            itemUrl.replaceFirst("/movie/", "/watch/movie/")
+        } else {
+            itemUrl
+        }
         val html = if (resolveMedia) fetchPlayerPage(itemUrl) else null
         if (html != null) {
             if (Url(itemUrl).host == "www.eporner.com") {
@@ -282,9 +294,9 @@ internal object WebsiteCatalogAddons {
                         })
                     }
                 }
-                if (supportsSitePlayer(itemUrl)) addJsonObject {
+                if (supportsSitePlayer(playerPage)) addJsonObject {
                     put("name", sitePlayerName)
-                    put("externalUrl", itemUrl)
+                    put("externalUrl", playerPage)
                 }
                 addJsonObject {
                     put("name", "Open on website")
