@@ -65,7 +65,7 @@ internal object WebsiteCatalogAddons {
             val suffix = id.removePrefix(prefix)
             val path = if (key == "krx18") "/movies/$suffix" else suffix
             if (!itemPath.matches(path)) return null
-            return origin + path + if (key in setOf("moviebox", "badnews", "xvideos", "redtube", "jvplayer", "detik")) "" else "/"
+            return origin + path + if (key in setOf("moviebox", "flixquest", "badnews", "xvideos", "redtube", "jvplayer", "detik")) "" else "/"
         }
     }
 
@@ -96,6 +96,8 @@ internal object WebsiteCatalogAddons {
             Regex("/t/[0-9]+"), "a[href*='/t/']"),
         Source("moviebox", "MovieBox Films", "https://moviebox01.com/",
             Regex("/detail/[a-zA-Z0-9_-]+"), "article:has(a[href*=SUBJECTS_MOVIE]) a.movie-card", adult = false),
+        Source("flixquest", "FlixQuest", "https://web.flix.quest/",
+            Regex("/movie/[0-9]+"), "a.tile[href]", adult = false),
         Source("mlwbd", "MLWBD", "https://fojik.site/",
             Regex("/movie/[a-zA-Z0-9_%.-]+"), "a[href*='/movie/']", adult = false),
         Source("jvplayer", "JVPlayer Cloud", "https://jvplayer.org/",
@@ -131,7 +133,8 @@ internal object WebsiteCatalogAddons {
         val sourcePath = source.path.trimEnd('/')
         return if (path == sourcePath ||
             (source.isSharedFolderSource && path == "$sourcePath/manifest.json") ||
-            (source.key == "xhamster" && path.isEmpty())
+            (source.key == "xhamster" && path.isEmpty()) ||
+            (source.key == "flixquest" && path == "/movies")
         ) {
             "${source.base}manifest.json"
         } else null
@@ -229,7 +232,7 @@ internal object WebsiteCatalogAddons {
                         })
                     }.toString()
                 } else {
-                    websiteStreams(itemUrl)
+                    websiteStreams(itemUrl, resolveMedia = source.key != "flixquest")
                 }
             }
         }
@@ -244,9 +247,9 @@ internal object WebsiteCatalogAddons {
     internal fun websiteNeedsReferer(page: String, media: String): Boolean =
         !(Url(page).host == "bad.news" && Url(media).host == "video.twimg.com")
 
-    private suspend fun websiteStreams(itemUrl: String): String {
+    private suspend fun websiteStreams(itemUrl: String, resolveMedia: Boolean): String {
         val media = linkedMapOf<String, String>()
-        val html = fetchPlayerPage(itemUrl)
+        val html = if (resolveMedia) fetchPlayerPage(itemUrl) else null
         if (html != null) {
             if (Url(itemUrl).host == "www.eporner.com") {
                 epornerPlayerSources(html, itemUrl).forEach { media[it] = itemUrl }
@@ -483,7 +486,11 @@ internal object WebsiteCatalogAddons {
     private fun manifest(source: Source): String = buildJsonObject {
         put("id", source.addonId)
         put("name", source.name)
-        put("description", "Browse or search videos and play available streams in Nuvio.")
+        put("description", if (source.key == "flixquest") {
+            "Browse FlixQuest films and open their pages on FlixQuest."
+        } else {
+            "Browse or search videos and play available streams in Nuvio."
+        })
         put("version", "1.1.0")
         put("types", buildJsonArray { add(JsonPrimitive("movie")) })
         put("idPrefixes", buildJsonArray { add(JsonPrimitive(source.prefix)) })
@@ -679,6 +686,7 @@ internal object WebsiteCatalogAddons {
         val items = document.select(source.selector).mapNotNull { anchor ->
             val path = itemPath(source, anchor) ?: return@mapNotNull null
             val title = sequenceOf(
+                if (source.key == "flixquest") anchor.selectFirst(".tile-name")?.text().orEmpty() else "",
                 anchor.attr("title"),
                 anchor.attr("aria-label"),
                 anchor.text(),
