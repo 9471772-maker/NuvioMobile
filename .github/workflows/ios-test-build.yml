@@ -11,6 +11,13 @@ on:
           - Debug
           - Release
         default: Release
+      runner:
+        description: macOS build image
+        type: choice
+        options:
+          - xcode-27
+          - macos-26
+        default: xcode-27
 
 permissions:
   contents: read
@@ -22,7 +29,7 @@ concurrency:
 jobs:
   build:
     name: Build unsigned full ${{ inputs.configuration }} IPA
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: ${{ inputs.configuration == 'Release' && 75 || 30 }}
     env:
       GRADLE_OPTS: -Dfile.encoding=UTF-8
