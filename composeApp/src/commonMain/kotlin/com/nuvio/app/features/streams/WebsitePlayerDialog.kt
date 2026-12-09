@@ -83,6 +83,11 @@ internal fun WebsitePlayerDialog(
     onDownload: (String, String) -> String,
     onNative: (String, String) -> Unit,
 ) {
+    if (WebsiteCatalogAddons.isStripchatLivePage(page)) {
+        StripchatLivePlayer(page, onClose)
+        return
+    }
+
     val flixQuest = WebsiteCatalogAddons.isFlixQuestPlayerPage(page)
     var request by remember(page) { mutableStateOf(0) }
     var pending by remember(page) { mutableStateOf<WebsiteVideoAction?>(null) }
@@ -176,6 +181,21 @@ internal fun WebsitePlayerDialog(
                         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                     ) { Text("Download") }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StripchatLivePlayer(page: String, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onClose) { Text("Close") }
+                    Text("Stripchat Live")
+                }
+                WebsitePlayerView(page, 0, Modifier.weight(1f).fillMaxWidth()) { _, _ -> }
             }
         }
     }
