@@ -242,8 +242,11 @@ internal object WebsiteCatalogAddons {
 
     private val flixQuestPlayerPath = Regex("/(?:watch/movie/[0-9]+|watch/tv/[0-9]+/[0-9]+/[0-9]+|tv/[0-9]+)")
 
+    internal fun isStripchatLivePage(url: String): Boolean =
+        url == "https://stripchat.com/girls/bangladeshi"
+
     internal fun supportsSitePlayer(url: String): Boolean =
-        isFlixQuestPlayerPage(url) || sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer", "detik") &&
+        isStripchatLivePage(url) || isFlixQuestPlayerPage(url) || sources.any { it.key in setOf("moviebox", "pinayjuicy", "jennymovies", "eroticmv", "xvideos", "youporn", "redtube", "jvplayer", "detik") &&
             url.startsWith(it.origin + "/") && it.itemPath.matches(Url(url).encodedPath.trimEnd('/')) }
 
     internal fun isFlixQuestPlayerPage(url: String): Boolean {
