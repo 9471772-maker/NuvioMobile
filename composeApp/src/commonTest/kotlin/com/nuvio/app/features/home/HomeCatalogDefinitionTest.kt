@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.ManagedAddon
@@ -79,5 +80,27 @@ class HomeCatalogDefinitionTest {
         assertNotEquals(failedSignature, loadedSignature)
         assertEquals(loadedSignature, buildAddonCatalogRefreshSignature(listOf(loadedAddon.copy(isRefreshing = true))))
         assertEquals(loadedSignature, buildAddonCatalogRefreshSignature(listOf(loadedAddon.copy(errorMessage = "Timed out"))))
+    }
+    @Test
+    fun `manifest catalog additions and removals change refresh signature`() {
+        val url = "https://example.test/manifest.json"
+        val manifest = AddonManifest(
+            id = "dynamic",
+            name = "Dynamic",
+            description = "",
+            version = "1.0.0",
+            resources = emptyList(),
+            types = listOf("movie"),
+            catalogs = listOf(AddonCatalog(type = "movie", id = "website-a", name = "Website A", extra = emptyList())),
+            transportUrl = url,
+        )
+        val addon = ManagedAddon(manifestUrl = url, manifest = manifest)
+        val added = addon.copy(manifest = manifest.copy(catalogs = manifest.catalogs +
+            AddonCatalog(type = "movie", id = "website-b", name = "Website B", extra = emptyList())))
+        val removed = addon.copy(manifest = manifest.copy(catalogs = emptyList()))
+        val original = buildAddonCatalogRefreshSignature(listOf(addon))
+        assertNotEquals(original, buildAddonCatalogRefreshSignature(listOf(added)))
+        assertNotEquals(original, buildAddonCatalogRefreshSignature(listOf(removed)))
+        assertTrue(buildAddonCatalogRefreshSignature(listOf(addon.copy(enabled = false))).isEmpty())
     }
 }
