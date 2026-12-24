@@ -96,6 +96,7 @@ object HomeRepository {
             val heroSourceKeys = prioritizedRequests
                 .filter { definition ->
                     settingsSnapshot.heroEnabled &&
+                        settingsSnapshot.preferences[definition.key]?.enabled != false &&
                         settingsSnapshot.preferences[definition.key]?.heroSourceEnabled != false
                 }
                 .mapTo(mutableSetOf(), HomeCatalogDefinition::cacheKey)
@@ -244,7 +245,10 @@ object HomeRepository {
         val catalogHeroItems = if (snapshot.heroEnabled) {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
             currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+                .filter { definition ->
+                    preferences[definition.key]?.enabled != false &&
+                        preferences[definition.key]?.heroSourceEnabled != false
+                }
                 .mapNotNull { definition -> cachedSections[definition.cacheKey] }
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
