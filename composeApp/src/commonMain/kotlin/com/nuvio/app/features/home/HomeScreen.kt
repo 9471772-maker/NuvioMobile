@@ -186,6 +186,16 @@ fun HomeScreen(
         }
     }
 
+    // Refresh installed manifests while Home is active so server-side catalog
+    // additions and removals do not require reinstalling an addon.
+    ScreenActivityEffect(Unit) { active ->
+        if (!active) return@ScreenActivityEffect
+        while (true) {
+            AddonRepository.refreshAll()
+            delay(5 * 60 * 1000L)
+        }
+    }
+
     ScreenActivityEffect(networkStatusUiState.condition) { active ->
         if (!active) return@ScreenActivityEffect
         when (networkStatusUiState.condition) {
