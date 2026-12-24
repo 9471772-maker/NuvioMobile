@@ -531,7 +531,7 @@ object AddonRepository {
                         addon
                     } else {
                         changed = true
-                        shouldRefresh = enabled && addon.manifest == null && !addon.isRefreshing
+                        shouldRefresh = enabled && !addon.isRefreshing
                         addon.copy(enabled = enabled)
                     }
                 },
@@ -541,7 +541,7 @@ object AddonRepository {
         persist()
         pushToServer()
         if (shouldRefresh) {
-            refreshAddon(manifestUrl)
+            refreshAddon(manifestUrl, forceRefresh = true)
         }
     }
 
@@ -561,6 +561,7 @@ object AddonRepository {
         val existingJob = activeRefreshJobs[manifestUrl]
         if (existingJob?.isActive == true) return
 
+        val refreshProfileId = currentProfileId
         markRefreshing(manifestUrl)
         var refreshJob: Job? = null
         refreshJob = scope.launch {
@@ -575,6 +576,9 @@ object AddonRepository {
                         payload = payload,
                     )
                 }
+
+                result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                if (currentProfileId != refreshProfileId) return@launch
 
                 _uiState.update { current ->
                     current.copy(
